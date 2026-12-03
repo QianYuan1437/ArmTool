@@ -55,6 +55,7 @@ start = folder(0x02) / 'ArmTool.lnk'
 assert not desktop.exists() and not start.exists()
 process = subprocess.Popen([str(installer.resolve()), '/currentuser'])
 visited = set()
+last_page = None
 deadline = time.monotonic() + 150
 while process.poll() is None and time.monotonic() < deadline:
     time.sleep(.35)
@@ -83,7 +84,13 @@ while process.poll() is None and time.monotonic() < deadline:
             for label,h in shortcuts.items():
                 if 'ArmTool' in label:
                     user.SendMessageW(h,0x00F1,0,0)
-        user.PostMessageW(advance,0x00F5,0,0)
+        page = tuple(caption(h) for h in controls if user.GetDlgCtrlID(h) in (1,1037))
+        if page != last_page:
+            print("Wizard:",page,flush=True)
+            last_page = page
+        # Deliver the same BN_CLICKED command as the Next/Install button. A
+        # hosted runner does not reliably activate an nsDialogs child window.
+        user.PostMessageW(dialog,0x0111,1,advance)
         break
 
 if process.poll() is None:

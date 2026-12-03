@@ -41,6 +41,8 @@ jobs:
         env: {CSC_IDENTITY_AUTO_DISCOVERY: 'false'}
       - if: runner.os == 'Windows'
         run: node tools/check-desktop.mjs
+      - if: runner.os == 'Windows'
+        run: python tools/check-wizard.py
       - if: runner.os == 'Linux'
         run: xvfb-run -a node tools/check-desktop.mjs
       - uses: actions/upload-artifact@v4
@@ -93,11 +95,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+        env: {ELECTRON_SKIP_BINARY_DOWNLOAD: '1'}
       - uses: actions/download-artifact@v4
         with: {name: web, path: dist}
+      - run: node tools/build-pages.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with: {path: dist}
+        with: {path: site-dist}
       - uses: actions/deploy-pages@v4
         id: deployment
   release:

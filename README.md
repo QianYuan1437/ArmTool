@@ -2,13 +2,17 @@
 
 面向设备调试和具身智能团队的离线机械臂运动学工作台。Windows、Ubuntu 和 Android 共用模型、求解器和三维视口。
 
-[在线工作台](https://qianyuan1437.github.io/ArmTool/) · [下载安装包](https://github.com/QianYuan1437/ArmTool/releases/latest)
+[项目介绍](https://qianyuan1437.github.io/ArmTool/) · [在线工作台](https://qianyuan1437.github.io/ArmTool/studio/) · [下载安装包](https://github.com/QianYuan1437/ArmTool/releases/latest)
 
 ## 使用
 
 1. 从 Panda、xMate SR3 或自定义模型开始。拖动关节滑条检查 FK。三维视图支持旋转、平移和缩放，可用「适配视图」重新取景。
 2. 在「目标位姿 · IK」输入世界坐标位置（mm）及固定轴 Roll、Pitch、Yaw（度，旋转矩阵 Rz Ry Rx）。求解后检查位置与姿态残差。未收敛时保留原位姿。
 3. 每个模型初始有两个示例路径点。删除示例或记录当前关节，按顺序生成关节空间轨迹。每段停止后再进入下一段，时长控制适用于所有关节。仿真支持暂停、拖动时间轴、三维 TCP 路径和 CSV 导出，CSV 采用米、弧度、秒和行主序旋转矩阵。
+
+目标编辑支持指定六维位姿、随机采样可达位姿、直接拖动目标坐标轴或旋转环。开启实时求解可让关节跟随拖动。拖动右下角视角球或使用方向键可旋转相机。设置中的外观、网格、轨迹和计算后端会保存在当前设备。
+
+Windows 安装向导可选择目录、桌面和开始菜单快捷方式。Pages 项目介绍内可切换两个原项目的嵌入演示，在线工作台位于 `studio/`。本地通过 `npm run build:pages` 生成整个站点到 `site-dist/`。
 
 ## 模型输入
 

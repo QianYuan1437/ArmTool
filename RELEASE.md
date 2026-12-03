@@ -1,5 +1,8 @@
-ArmTool 的首个公开版本提供 Windows x64 安装程序、Ubuntu 24.04+ x64 DEB 和 Android 9+ arm64 APK。Android 使用项目发布密钥签名。Windows 安装程序未配置 Authenticode 证书。
+ArmTool 0.2.0 更新目标编辑、工作台设置和 Windows 安装向导。
 
-支持 Panda、xMate SR3、标准 DH 和 URDF 串联运动链，提供六维 IK、交互式 FK、轨迹回放和 CSV 导出。GPU 后端执行批量位姿计算。Android 的 Qualcomm QNN HTP 路径需要支持 FP16 图的骁龙设备及匹配驱动，实际性能待真机测试。页面中显示的计时包含数据准备与传输。
+- 在指定目标、随机可达目标与拖动目标球之间切换。支持平移、旋转、实时求解和独立的视角球。
+- 工作台采用统一圆角卡片和选项菜单，可保存主题色、明暗外观、背景、网格、轨迹与计算后端。
+- Windows 安装时可选目录、桌面与开始菜单快捷方式，完成页可选择启动。
+- Pages 提供项目介绍和在线工作台，并嵌入 IK-Show 与 RC-Show 原站。
 
-[打开在线工作台](https://qianyuan1437.github.io/ArmTool/)
+[项目介绍](https://qianyuan1437.github.io/ArmTool/) · [在线使用](https://qianyuan1437.github.io/ArmTool/studio/)

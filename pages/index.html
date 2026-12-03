@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://qianyuan1437.github.io; object-src 'none'; base-uri 'none'"
+    />
+    <link rel="icon" href="./studio/icon.png" />
+    <title>ArmTool · 项目介绍</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./studio/icon.png" width="36" height="36" alt="" />ArmTool
+      </div>
+      <nav class="siteNav" aria-label="页面">
+        <a href="./" aria-current="page">项目介绍</a
+        ><a href="./studio/">在线使用</a>
+      </nav>
+    </header>
+    <main class="project">
+      <section class="intro">
+        <div class="introText">
+          <h1>机械臂运动学与轨迹仿真</h1>
+          <p>导入 DH 或 URDF 模型，调整末端位姿，回放并导出关节轨迹。</p>
+          <div class="introActions">
+            <a class="actionLink launch" href="./studio/">打开工作台</a
+            ><a
+              class="actionLink"
+              href="https://github.com/QianYuan1437/ArmTool/releases/latest"
+              >下载安装包</a
+            >
+          </div>
+        </div>
+        <a class="preview" href="./studio/" aria-label="进入机械臂工作台"
+          ><img src="./workspace.png" alt="Panda 机械臂和末端姿态旋转环"
+        /></a>
+      </section>
+      <section class="origins">
+        <div class="sectionline">
+          <h2>原项目演示</h2>
+          <a
+            class="actionLink"
+            id="visit"
+            href="https://qianyuan1437.github.io/IK-Show/"
+            target="_blank"
+            rel="noopener"
+            >打开原站 ↗</a
+          >
+        </div>
+        <div class="tabs" role="group" aria-label="原项目">
+          <button data-site="IK-Show" aria-pressed="true">
+            IK-Show · 逆运动学</button
+          ><button data-site="RC-Show" aria-pressed="false">
+            RC-Show · 运动控制
+          </button>
+        </div>
+        <iframe
+          id="demo"
+          src="https://qianyuan1437.github.io/IK-Show/"
+          loading="lazy"
+          title="IK-Show 在线演示"
+          referrerpolicy="no-referrer"
+        ></iframe>
+      </section>
+    </main>
+    <script type="module" src="./project.js"></script>
+  </body>
+</html>

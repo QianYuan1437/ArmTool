@@ -16,16 +16,12 @@
       <div class="brand">
         <img src="./icon.png" width="36" height="36" alt="" />ArmTool
       </div>
-      <span class="subtitle">运动学工作台</span>
-      <label class="backend"
-        >计算后端
-        <select id="backend">
-          <option value="cpu">CPU · 双精度</option>
-          <option value="high-performance">GPU · 高性能偏好</option>
-          <option value="low-power">GPU · 节能偏好</option>
-          <option value="htp">骁龙 NPU · QNN HTP</option>
-        </select></label
-      >
+      <nav id="siteNav" class="siteNav" aria-label="页面" hidden>
+        <a href="../">项目介绍</a><a href="./" aria-current="page">在线使用</a>
+      </nav>
+      <button class="settingsButton" id="openSettings" aria-haspopup="dialog">
+        设置
+      </button>
     </header>
     <main>
       <aside>
@@ -44,24 +40,52 @@
         </section>
         <section class="inspector">
           <div class="tabs">
-            <button id="jointTab" aria-pressed="true">关节调节 · FK</button
-            ><button id="ikTab" aria-pressed="false">目标位姿 · IK</button>
+            <button id="jointTab" aria-pressed="true">关节 · FK</button
+            ><button id="ikTab" aria-pressed="false">目标 · IK</button>
           </div>
           <div id="jointPane">
             <div class="sectionline">
               <h2>关节位置</h2>
-              <button class="quiet" id="home">回到初始位</button>
+              <button class="quiet" id="home">复位</button>
             </div>
             <div id="joints"></div>
           </div>
           <div id="ikPane" hidden>
             <div class="sectionline">
               <h2>目标位姿</h2>
-              <button class="quiet" id="copyPose">读取当前位姿</button>
+              <button class="quiet" id="copyPose">取当前位姿</button>
+            </div>
+            <div class="targetModes">
+              <label
+                >目标方式<select id="targetMode">
+                  <option value="manual">指定目标</option>
+                  <option value="random">随机目标</option>
+                  <option value="drag">拖动目标球</option>
+                </select></label
+              >
+              <button id="resample" hidden>重新采样</button>
+              <div id="dragOptions" hidden>
+                <label
+                  >操作<select id="dragMode">
+                    <option value="translate">平移</option>
+                    <option value="rotate">旋转</option>
+                  </select></label
+                >
+                <label class="switch"
+                  ><input type="checkbox" id="liveSolve" />实时求解</label
+                >
+              </div>
             </div>
             <div class="fields" id="target"></div>
+            <label
+              >求解初值<select id="seedMode">
+                <option value="current">当前关节</option>
+                <option value="home">初始位</option>
+                <option value="random">随机关节</option>
+              </select></label
+            >
             <label>逆解算法<select id="solver"></select></label
-            ><button class="primary wide" id="solve">求解目标位姿</button
+            ><button class="primary wide" id="solve">求解</button
             ><output id="ikResult"></output>
           </div>
         </section>
@@ -70,14 +94,22 @@
         <section class="viewport">
           <div class="viewHead">
             <div>
-              <small>三维工作空间</small>
               <h1 id="robotName">Franka Emika Panda</h1>
             </div>
             <button id="fit">适配视图</button>
           </div>
           <div id="scene" aria-label="机械臂三维视图"></div>
+          <canvas
+            id="viewBall"
+            width="160"
+            height="160"
+            tabindex="0"
+            role="group"
+            aria-label="视角球，拖动或用方向键旋转视角"
+            title="拖动旋转视角 · 双击适配"
+          ></canvas>
           <div class="viewFoot">
-            <span id="dof"></span><span>坐标系 Z ↑</span>
+            <span id="dof"></span>
           </div>
         </section>
         <section class="telemetry">
@@ -87,7 +119,7 @@
         <section class="trajectory">
           <div class="sectionline">
             <h2>轨迹仿真</h2>
-            <button class="quiet" id="addPoint">＋ 记录当前关节</button>
+            <button class="quiet" id="addPoint">＋ 路径点</button>
           </div>
           <div class="points" id="points"></div>
           <div class="transport">
@@ -124,7 +156,55 @@
       </div>
     </main>
     <footer role="status" id="status">正在加载机械臂模型…</footer>
-    <dialog id="dhDialog">
+    <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+      <div class="sectionline">
+        <h2 id="settingsTitle">设置</h2>
+        <button id="closeSettings">完成</button>
+      </div>
+      <div class="settingsGrid">
+        <section class="settingsCard">
+          <h3>外观</h3>
+          <label
+            >主题<select id="theme">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select></label
+          >
+          <fieldset>
+            <legend>主题色</legend>
+            <div id="palette"></div>
+          </fieldset>
+        </section>
+        <section class="settingsCard">
+          <h3>工作空间</h3>
+          <label
+            >背景<select id="backdrop">
+              <option value="tinted">主题色调</option>
+              <option value="neutral">中性灰</option>
+            </select></label
+          >
+          <label class="switch"
+            ><input id="showGrid" type="checkbox" checked />地面网格</label
+          >
+          <label class="switch"
+            ><input id="showTrail" type="checkbox" checked />TCP 轨迹</label
+          >
+        </section>
+        <section class="settingsCard">
+          <h3>计算</h3>
+          <label
+            >后端<select id="backend">
+              <option value="cpu">CPU · 双精度</option>
+              <option value="high-performance">GPU · 高性能偏好</option>
+              <option value="low-power">GPU · 节能偏好</option>
+              <option value="htp">骁龙 NPU · QNN HTP</option>
+            </select></label
+          >
+        </section>
+      </div>
+    </dialog>
+    <dialog id="dhDialog" aria-label="标准 DH 参数">
       <form method="dialog">
         <h2>标准 DH 参数</h2>
         <p>

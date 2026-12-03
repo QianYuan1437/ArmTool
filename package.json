@@ -1,6 +1,6 @@
 {
   "name": "armtool",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Robot kinematics and trajectory workbench",
   "author": "QianYuan1437 <QianYuan1437@users.noreply.github.com>",
   "license": "MIT",
@@ -8,6 +8,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "dev": "vite",
+    "build:pages": "npm run build && node tools/build-pages.mjs",
     "build": "vite build --base=./",
     "test": "vitest run",
     "package": "electron-builder --publish never"
@@ -37,6 +38,13 @@
     "win": {
       "icon": "desktop/icons/icon.ico",
       "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "installerLanguages": ["en_US", "zh_CN"],
+      "allowToChangeInstallationDirectory": true,
+      "include": "desktop/shortcuts.nsh",
+      "runAfterFinish": true
     },
     "linux": {
       "icon": "desktop/icons/icon.png",

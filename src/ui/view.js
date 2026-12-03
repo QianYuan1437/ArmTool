@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { TransformControls } from 'three/addons/controls/TransformControls.js'
+import { viewBall } from './view-ball'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
@@ -104,6 +106,7 @@ export class ArmView {
   constructor(el) {
     this.el = el
     this.scene = new T.Scene()
+    this.tintColor = new T.Color()
     this.scene.background = new T.Color(0xe8eff3)
     this.camera = new T.PerspectiveCamera(34, 1, 0.001, 200)
     this.camera.up.set(0, 0, 1)
@@ -130,6 +133,29 @@ export class ArmView {
       new T.LineBasicMaterial({ color: 0xd05b39 }),
     )
     this.scene.add(this.path)
+    this.target = new T.Group()
+    this.target.add(
+      new T.Mesh(new T.SphereGeometry(1, 20, 16), material(0xf2a237)),
+      new T.AxesHelper(4),
+    )
+    this.target.visible = false
+    this.gizmo = new TransformControls(this.camera, this.renderer.domElement)
+    this.gizmo.setSize(0.78)
+    this.gizmo.addEventListener('dragging-changed', (e) => {
+      this.controls.enabled = !e.value
+    })
+    this.gizmo.addEventListener('objectChange', () =>
+      this.onTarget?.(this.target.position, this.target.rotation),
+    )
+    this.gizmo.addEventListener('change', () => this.render())
+    this.target.rotation.order = 'ZYX'
+    this.scene.add(this.target, this.gizmo.getHelper())
+    this.paintBall = viewBall(
+      document.querySelector('#viewBall'),
+      this.camera,
+      this.controls,
+      () => document.querySelector('#fit').click(),
+    )
     new ResizeObserver(() => {
       const w = el.clientWidth,
         h = el.clientHeight
@@ -231,6 +257,7 @@ export class ArmView {
     for (const p of [...f.jointPos, f.ee.p]) box.expandByPoint(v(p))
     const center = box.getCenter(new T.Vector3())
     const span = Math.max(0.12, box.getSize(new T.Vector3()).length())
+    this.target.scale.setScalar(span * 0.018)
     this.controls.target.copy(center)
     this.camera.position
       .copy(center)
@@ -270,6 +297,19 @@ export class ArmView {
     })
     this.render()
   }
+  targetMode(visible, mode) {
+    this.target.visible = visible
+    if (visible && mode) {
+      this.gizmo.setMode(mode)
+      this.gizmo.attach(this.target)
+    } else this.gizmo.detach()
+    this.render()
+  }
+  setTarget(p, rpy) {
+    this.target.position.fromArray(p)
+    this.target.rotation.set(...rpy, 'ZYX')
+    this.render()
+  }
   setPath(poses) {
     this.path.geometry.dispose()
     this.path.geometry = new T.BufferGeometry().setFromPoints(
@@ -279,5 +319,6 @@ export class ArmView {
   }
   render() {
     this.renderer.render(this.scene, this.camera)
+    this.paintBall?.()
   }
 }

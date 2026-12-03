@@ -7,10 +7,6 @@ Var desktopChoice
 Var startChoice
 Var choicesVisited
 
-!macro customPageAfterChangeDir
-  Page custom ShowArmToolTasks SaveArmToolTasks
-!macroend
-
 LangString TasksTitle 1033 "Shortcuts"
 LangString TasksText 1033 "Choose where ArmTool appears."
 LangString DesktopText 1033 "Desktop shortcut"
@@ -19,6 +15,9 @@ LangString TasksTitle 2052 "快捷方式"
 LangString TasksText 2052 "选择 ArmTool 快捷方式的位置。"
 LangString DesktopText 2052 "桌面快捷方式"
 LangString StartText 2052 "开始菜单快捷方式"
+
+!macro customPageAfterChangeDir
+Page custom ShowArmToolTasks SaveArmToolTasks
 
 Function ShowArmToolTasks
   !insertmacro MUI_HEADER_TEXT "$(TasksTitle)" "$(TasksText)"
@@ -48,6 +47,8 @@ Function SaveArmToolTasks
   ${NSD_GetState} $desktopBox $desktopChoice
   ${NSD_GetState} $startBox $startChoice
 FunctionEnd
+
+!macroend
 
 !macro ApplyShortcut choice link
   ${If} ${choice} == ${BST_CHECKED}

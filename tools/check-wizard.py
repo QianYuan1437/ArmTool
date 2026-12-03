@@ -11,7 +11,7 @@ user = C.windll.user32
 callback = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 user.SendMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 user.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
-user.SetWindowTextW.argtypes = [W.HWND, W.LPCWSTR]
+
 
 
 def windows(parent=None):
@@ -68,7 +68,8 @@ while process.poll() is None and time.monotonic() < deadline:
         # On the directory page NSIS uses edit control 1019.
         entry = next((h for h in controls if user.GetDlgCtrlID(h)==1019 and class_name(h)=='Edit'),None)
         if entry:
-            user.SetWindowTextW(entry,str(destination))
+            text = C.create_unicode_buffer(str(destination))
+            user.SendMessageW(entry,0x000C,0,C.addressof(text))
             visited.add('directory')
         shortcuts = {caption(h):h for h in controls if class_name(h)=='Button'}
         if 'Desktop shortcut' in shortcuts or '桌面快捷方式' in shortcuts:
@@ -85,7 +86,13 @@ while process.poll() is None and time.monotonic() < deadline:
         user.PostMessageW(advance,0x00F5,0,0)
         break
 
-assert process.poll()==0,(process.poll(),visited)
+if process.poll() is None:
+    for dialog in windows():
+        if owned(dialog, process):
+            print("Wizard controls:",[(user.GetDlgCtrlID(h),class_name(h),caption(h)) for h in windows(dialog)],flush=True)
+    process.terminate()
+    raise TimeoutError(f"Wizard did not finish. Visited {visited}")
+assert process.returncode==0,(process.returncode,visited)
 assert visited=={'directory','shortcuts'},visited
 assert (destination/'ArmTool.exe').is_file()
 assert desktop.is_file() and not start.exists()

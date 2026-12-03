@@ -36,7 +36,6 @@ export function applySavedAppearance() {
 }
 export function settings(view, invalidate) {
   const byId = (id) => document.getElementById(id)
-  const dialog = byId('settingsDialog')
   const stored = readSettings()
   const ids = ['theme', 'backdrop', 'backend', 'showGrid', 'showTrail']
   const media = matchMedia('(prefers-color-scheme: dark)')
@@ -55,6 +54,7 @@ export function settings(view, invalidate) {
     document.querySelector('meta[name=theme-color]').content = dark
       ? '#1b1b24'
       : '#f7f7fb'
+    window.armWindow?.theme(dark)
     for (const btn of byId('palette').children)
       btn.setAttribute('aria-pressed', btn.dataset.accent === accent)
     if (view) {
@@ -99,7 +99,5 @@ export function settings(view, invalidate) {
       save()
     })
   media.addEventListener('change', apply)
-  byId('openSettings').onclick = () => dialog.showModal()
-  byId('closeSettings').onclick = () => dialog.close()
   apply()
 }

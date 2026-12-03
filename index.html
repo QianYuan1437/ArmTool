@@ -19,12 +19,40 @@
       <nav id="siteNav" class="siteNav" aria-label="页面" hidden>
         <a href="../">项目介绍</a><a href="./" aria-current="page">在线使用</a>
       </nav>
-      <button class="settingsButton" id="openSettings" aria-haspopup="dialog">
-        设置
-      </button>
     </header>
-    <main>
-      <aside>
+    <main class="studio" data-page="fk">
+      <nav
+        class="rail"
+        role="tablist"
+        aria-label="工作台"
+        aria-orientation="vertical"
+      >
+        <button
+          id="jointTab"
+          role="tab"
+          aria-selected="true"
+          aria-controls="jointPane"
+        >
+          <b>FK</b><span>正运动学</span>
+        </button>
+        <button
+          id="ikTab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="ikPane"
+        >
+          <b>IK</b><span>逆运动学</span>
+        </button>
+        <button
+          id="openSettings"
+          role="tab"
+          aria-selected="false"
+          aria-controls="settingsPane"
+        >
+          <b aria-hidden="true">⚙</b><span>设置</span>
+        </button>
+      </nav>
+      <aside class="parameters">
         <section>
           <h2>机械臂模型</h2>
           <select id="model" aria-label="机械臂模型">
@@ -39,18 +67,14 @@
           <label id="tipLabel" hidden>末端连杆<select id="tip"></select></label>
         </section>
         <section class="inspector">
-          <div class="tabs">
-            <button id="jointTab" aria-pressed="true">关节 · FK</button
-            ><button id="ikTab" aria-pressed="false">目标 · IK</button>
-          </div>
-          <div id="jointPane">
+          <div role="tabpanel" aria-labelledby="jointTab" id="jointPane">
             <div class="sectionline">
               <h2>关节位置</h2>
               <button class="quiet" id="home">复位</button>
             </div>
             <div id="joints"></div>
           </div>
-          <div id="ikPane" hidden>
+          <div role="tabpanel" aria-labelledby="ikTab" id="ikPane" hidden>
             <div class="sectionline">
               <h2>目标位姿</h2>
               <button class="quiet" id="copyPose">取当前位姿</button>
@@ -76,6 +100,13 @@
                 >
               </div>
             </div>
+            <label
+              >播放内容<select id="targetPath">
+                <option value="motion">到目标的关节轨迹</option>
+                <option value="iterations">求解迭代过程</option>
+              </select></label
+            >
+            <button id="targetPlay" class="wide">播放目标轨迹</button>
             <div class="fields" id="target"></div>
             <label
               >求解初值<select id="seedMode">
@@ -118,7 +149,7 @@
         </section>
         <section class="trajectory">
           <div class="sectionline">
-            <h2>轨迹仿真</h2>
+            <h2 id="trackName">路径点轨迹</h2>
             <button class="quiet" id="addPoint">＋ 路径点</button>
           </div>
           <div class="points" id="points"></div>
@@ -130,7 +161,8 @@
                 <option value="doubleS">双 S 曲线</option>
               </select></label
             ><label
-              >每段时长 / s<input
+              ><span id="durationLabel">每段时长 / s</span
+              ><input
                 id="duration"
                 type="number"
                 value="2"
@@ -143,67 +175,100 @@
           <div class="timeline">
             <input
               id="scrub"
+              class="scrubber"
               type="range"
               min="0"
               max="1"
               step=".001"
               value="0"
-              aria-label="轨迹时间"
+              aria-label="轨迹进度"
               disabled
-            /><output id="time">0.00 s</output>
+            /><output id="time">0.00 / 0.00 s</output>
           </div>
         </section>
       </div>
+      <section
+        id="settingsPane"
+        role="tabpanel"
+        aria-labelledby="openSettings"
+        hidden
+      >
+        <h2>设置</h2>
+        <div class="settingsGrid">
+          <section class="settingsCard">
+            <h3>外观</h3>
+            <label
+              >主题<select id="theme">
+                <option value="system">跟随系统</option>
+                <option value="light">浅色</option>
+                <option value="dark">深色</option>
+              </select></label
+            >
+            <fieldset>
+              <legend>主题色</legend>
+              <div id="palette"></div>
+            </fieldset>
+          </section>
+          <section class="settingsCard">
+            <h3>工作空间</h3>
+            <label
+              >背景<select id="backdrop">
+                <option value="tinted">主题色调</option>
+                <option value="neutral">中性灰</option>
+              </select></label
+            >
+            <label class="switch"
+              ><input id="showGrid" type="checkbox" checked />地面网格</label
+            >
+            <label class="switch"
+              ><input id="showTrail" type="checkbox" checked />TCP 轨迹</label
+            >
+          </section>
+          <section class="settingsCard">
+            <h3>计算</h3>
+            <label
+              >后端<select id="backend">
+                <option value="cpu">CPU · 双精度</option>
+                <option value="high-performance">GPU · 高性能偏好</option>
+                <option value="low-power">GPU · 节能偏好</option>
+                <option value="htp">骁龙 NPU · QNN HTP</option>
+              </select></label
+            >
+          </section>
+          <section id="windowCard" class="settingsCard" hidden>
+            <h3>窗口尺寸</h3>
+            <form id="windowForm">
+              <div class="windowFields">
+                <label
+                  >宽度<input type="number" id="windowWidth" required step="1"
+                /></label>
+                <label
+                  >高度<input type="number" id="windowHeight" required step="1"
+                /></label>
+              </div>
+              <button type="submit">应用并记住尺寸</button>
+            </form>
+          </section>
+        </div>
+      </section>
+      <section class="logCard" aria-labelledby="logTitle">
+        <div class="sectionline">
+          <h2 id="logTitle">操作日志</h2>
+          <button id="clearLog" class="quiet">清空</button>
+        </div>
+        <select id="logFilter" aria-label="日志筛选">
+          <option value="all">全部记录</option>
+          <option value="warning">仅警告</option>
+        </select>
+        <ol
+          id="logList"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+        ></ol>
+        <p id="logEmpty" hidden>暂无记录</p>
+      </section>
     </main>
-    <footer role="status" id="status">正在加载机械臂模型…</footer>
-    <dialog id="settingsDialog" aria-labelledby="settingsTitle">
-      <div class="sectionline">
-        <h2 id="settingsTitle">设置</h2>
-        <button id="closeSettings">完成</button>
-      </div>
-      <div class="settingsGrid">
-        <section class="settingsCard">
-          <h3>外观</h3>
-          <label
-            >主题<select id="theme">
-              <option value="system">跟随系统</option>
-              <option value="light">浅色</option>
-              <option value="dark">深色</option>
-            </select></label
-          >
-          <fieldset>
-            <legend>主题色</legend>
-            <div id="palette"></div>
-          </fieldset>
-        </section>
-        <section class="settingsCard">
-          <h3>工作空间</h3>
-          <label
-            >背景<select id="backdrop">
-              <option value="tinted">主题色调</option>
-              <option value="neutral">中性灰</option>
-            </select></label
-          >
-          <label class="switch"
-            ><input id="showGrid" type="checkbox" checked />地面网格</label
-          >
-          <label class="switch"
-            ><input id="showTrail" type="checkbox" checked />TCP 轨迹</label
-          >
-        </section>
-        <section class="settingsCard">
-          <h3>计算</h3>
-          <label
-            >后端<select id="backend">
-              <option value="cpu">CPU · 双精度</option>
-              <option value="high-performance">GPU · 高性能偏好</option>
-              <option value="low-power">GPU · 节能偏好</option>
-              <option value="htp">骁龙 NPU · QNN HTP</option>
-            </select></label
-          >
-        </section>
-      </div>
-    </dialog>
     <dialog id="dhDialog" aria-label="标准 DH 参数">
       <form method="dialog">
         <h2>标准 DH 参数</h2>

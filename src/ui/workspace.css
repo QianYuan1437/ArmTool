@@ -1,0 +1,329 @@
+body.desktop header {
+  height: 48px;
+  padding-left: 16px;
+  padding-right: 152px;
+  app-region: drag;
+  user-select: none;
+}
+body.desktop header :is(a, button, select) {
+  app-region: no-drag;
+}
+body.desktop .brand {
+  font-size: 20px;
+}
+body.desktop .brand img {
+  width: 28px;
+  height: 28px;
+}
+main.studio {
+  display: grid;
+  grid-template-columns: 76px minmax(220px, 270px) minmax(330px, 1fr) minmax(
+      205px,
+      248px
+    );
+  align-items: start;
+  max-width: 1900px;
+  padding: 14px;
+  gap: 12px;
+}
+.rail {
+  align-self: start;
+  display: grid;
+  gap: 6px;
+  position: sticky;
+  top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--card);
+  padding: 6px;
+}
+.rail button {
+  border: 0;
+  display: grid;
+  gap: 3px;
+  place-content: center;
+  min-height: 58px;
+  color: var(--muted);
+  background: transparent;
+}
+.rail b {
+  font-size: 16px;
+}
+.rail span {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.rail [aria-selected='true'] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.parameters {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.parameters section {
+  padding: 14px;
+}
+.studio .work {
+  display: grid;
+  min-width: 0;
+}
+.studio .viewport {
+  order: 0;
+}
+.studio .telemetry,
+.studio .trajectory {
+  order: 0;
+}
+.studio #scene {
+  height: clamp(260px, 47vh, 620px);
+}
+.logCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--card);
+}
+.logCard .sectionline {
+  margin-bottom: 6px;
+}
+.logCard select {
+  min-height: 32px;
+}
+#logList {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  min-height: 0;
+  max-height: clamp(260px, 66vh, 820px);
+  overscroll-behavior: contain;
+}
+#logList li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+#logList time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#logList strong {
+  font-weight: 600;
+  color: var(--blue);
+}
+#logList .warning strong {
+  color: #ab521d;
+}
+:root[data-theme='dark'] #logList .warning strong {
+  color: #ffc994;
+}
+#logList span {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#logEmpty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 16px 4px;
+}
+.studio[data-page='settings'] .parameters,
+.studio[data-page='settings'] .work {
+  display: none;
+}
+#settingsPane {
+  grid-column: 2/4;
+  min-width: 0;
+}
+#settingsPane > h2 {
+  margin: 4px 0 12px;
+}
+.windowFields {
+  display: flex;
+  gap: 10px;
+}
+#windowForm input {
+  display: block;
+  margin: 6px 0 12px;
+}
+.settingsCard:last-child {
+  grid-column: auto;
+}
+.timeline .scrubber {
+  width: 100%;
+  min-width: 50px;
+  flex: 1;
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: transparent;
+  height: 30px;
+  padding: 0 2px;
+  margin: 0;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    var(--blue) 0 var(--played, 0%),
+    var(--line) var(--played, 0%) 100%
+  );
+}
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  background: var(--blue);
+  border: 2px solid var(--surface);
+  border-radius: 100%;
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.scrubber:disabled {
+  opacity: 0.45;
+}
+.timeline output {
+  white-space: nowrap;
+}
+.studio .timeline {
+  gap: 12px;
+}
+html:has(.studio),
+.studio * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 54%, var(--surface))
+    transparent;
+}
+@media (min-width: 1120px) {
+  .studio .parameters,
+  .studio .work,
+  .studio .logCard {
+    max-height: calc(100dvh - 92px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+  }
+  .studio .logCard {
+    height: calc(100dvh - 92px);
+    overflow: hidden;
+  }
+  .studio #logList {
+    max-height: none;
+  }
+  .studio .transport label {
+    width: 112px;
+  }
+  .studio .transport label + label {
+    width: 80px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1119px) {
+  main.studio {
+    grid-template-columns: 68px 240px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+  .logCard {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .rail,
+  .parameters {
+    grid-row: 1/3;
+  }
+  .studio #logList {
+    max-height: 220px;
+  }
+  .studio[data-page='settings'] .logCard {
+    grid-column: 2/4;
+  }
+}
+@media (max-width: 780px) {
+  main.studio {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+  .rail {
+    grid-column: 1;
+    grid-row: 1/6;
+    padding: 3px;
+    top: 6px;
+  }
+  .rail button {
+    padding: 3px;
+    min-height: 50px;
+  }
+  .rail span {
+    font-size: 10px;
+  }
+  .parameters,
+  .studio .work {
+    display: contents;
+  }
+  .studio .parameters > section,
+  .studio .work > section,
+  .logCard,
+  #settingsPane {
+    grid-column: 2;
+  }
+  .studio .parameters > section:first-child {
+    grid-row: 1;
+  }
+  .studio .viewport {
+    grid-row: 2;
+  }
+  .studio .telemetry {
+    grid-row: 3;
+  }
+  .studio .inspector {
+    grid-row: 4;
+  }
+  .studio .trajectory {
+    grid-row: 5;
+  }
+  .logCard {
+    grid-row: 6;
+  }
+  .studio[data-page='settings'] #settingsPane {
+    grid-row: 1;
+  }
+  .studio[data-page='settings'] .logCard {
+    grid-row: 2;
+  }
+  .studio #scene {
+    min-height: 200px;
+    height: 34vh;
+  }
+  .logCard #logList {
+    max-height: 210px;
+  }
+  .studio .telemetry {
+    flex-wrap: wrap;
+  }
+  .studio .transport label {
+    width: 105px;
+  }
+  .studio .timeline {
+    gap: 4px;
+  }
+  .studio .viewHead {
+    gap: 4px;
+  }
+  .studio .viewHead h1 {
+    font-size: 16px;
+  }
+  .studio .viewHead button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}

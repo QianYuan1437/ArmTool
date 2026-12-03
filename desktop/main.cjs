@@ -1,5 +1,14 @@
-const { app, BrowserWindow, protocol, net, session } = require('electron')
+const {
+  app,
+  BrowserWindow,
+  protocol,
+  net,
+  session,
+  screen,
+  ipcMain,
+} = require('electron')
 const path = require('node:path')
+const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 protocol.registerSchemesAsPrivileged([
   {
@@ -28,17 +37,109 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),
   )
+  const stateFile = path.join(app.getPath('userData'), 'window-size.json')
+  let saved = {}
+  try {
+    saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}
+  } catch {}
+  const area = screen.getPrimaryDisplay().workAreaSize
+  function clamp(value, min, max, fallback) {
+    return Math.min(
+      max,
+      Math.max(
+        Math.min(min, max),
+        Number.isSafeInteger(value) ? value : fallback,
+      ),
+    )
+  }
   const window = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 400,
-    minHeight: 540,
+    width: clamp(saved.width, 400, area.width, 1320),
+    height: clamp(saved.height, 420, area.height, 800),
+    minWidth: Math.min(400, area.width),
+    minHeight: Math.min(420, area.height),
+    resizable: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#ffffff', symbolColor: '#282934', height: 48 },
+    show: false,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
     },
+  })
+  function trusted(event) {
+    return (
+      event.sender === window.webContents &&
+      event.senderFrame === window.webContents.mainFrame &&
+      event.senderFrame.url.startsWith('armtool://studio/')
+    )
+  }
+  function sizes() {
+    const { width, height } = window.getNormalBounds()
+    const area = screen.getDisplayMatching(window.getBounds()).workArea
+    return {
+      width,
+      height,
+      minWidth: Math.min(area.width, 400),
+      minHeight: Math.min(area.height, 420),
+      maxWidth: area.width,
+      maxHeight: area.height,
+    }
+  }
+  function remember() {
+    const { width, height } = window.getNormalBounds()
+    const tmp = stateFile + '.' + process.pid + '.tmp'
+    try {
+      fs.writeFileSync(
+        tmp,
+        JSON.stringify({ width, height, maximized: window.isMaximized() }),
+      )
+      fs.renameSync(tmp, stateFile)
+    } catch (error) {
+      console.warn('Window size:', error.message)
+    }
+  }
+  ipcMain.handle('window:size', (event) => {
+    if (trusted(event)) return sizes()
+  })
+  ipcMain.handle('window:resize', (event, width, height) => {
+    if (!trusted(event)) throw Error('窗口不可用')
+    const limits = sizes()
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < limits.minWidth ||
+      height < limits.minHeight ||
+      width > limits.maxWidth ||
+      height > limits.maxHeight
+    )
+      throw Error('尺寸超出当前屏幕工作区')
+    if (window.isMaximized()) window.unmaximize()
+    const area = screen.getDisplayMatching(window.getBounds()).workArea
+    const { x, y } = window.getBounds()
+    window.setBounds({
+      width,
+      height,
+      x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
+      y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
+    })
+    remember()
+    return sizes()
+  })
+  ipcMain.on('window:theme', (event, dark) => {
+    if (trusted(event))
+      window.setTitleBarOverlay({
+        height: 48,
+        color: dark ? '#22222c' : '#ffffff',
+        symbolColor: dark ? '#f0eff5' : '#282934',
+      })
+  })
+  window.on('close', remember)
+  window.once('ready-to-show', () => {
+    if (saved.maximized === true) window.maximize()
+    window.show()
   })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

@@ -1,6 +1,6 @@
 {
   "name": "armtool",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Robot kinematics and trajectory workbench",
   "author": "QianYuan1437 <QianYuan1437@users.noreply.github.com>",
   "license": "MIT",
@@ -33,6 +33,7 @@
     "files": [
       "dist/**/*",
       "desktop/main.cjs",
+      "desktop/preload.cjs",
       "package.json"
     ],
     "win": {
@@ -41,7 +42,10 @@
     },
     "nsis": {
       "oneClick": false,
-      "installerLanguages": ["en_US", "zh_CN"],
+      "installerLanguages": [
+        "en_US",
+        "zh_CN"
+      ],
       "allowToChangeInstallationDirectory": true,
       "include": "desktop/shortcuts.nsh",
       "runAfterFinish": true

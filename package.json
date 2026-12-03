@@ -16,11 +16,12 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "vite": "^7.3.0",
-    "vitest": "^3.2.4",
-    "jsdom": "^26.1.0",
     "electron": "^40.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "jsdom": "^26.1.0",
+    "playwright-core": "^1.65.2",
+    "vite": "^7.3.0",
+    "vitest": "^3.2.4"
   },
   "build": {
     "appId": "io.armtool.studio",
@@ -34,9 +35,11 @@
       "package.json"
     ],
     "win": {
+      "icon": "desktop/icons/icon.ico",
       "target": "nsis"
     },
     "linux": {
+      "icon": "desktop/icons/icon.png",
       "target": "deb",
       "category": "Science"
     },

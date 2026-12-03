@@ -18,7 +18,9 @@ final class HtpKernel implements AutoCloseable {
     private void open() throws Exception {
         if (session != null) return;
         String dir = context.getApplicationInfo().nativeLibraryDir;
-        Os.setenv("ADSP_LIBRARY_PATH", dir + ";/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp", true);
+        String dspPath = dir + ";/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp";
+        Os.setenv("ADSP_LIBRARY_PATH", dspPath, true);
+        Os.setenv("DSP_LIBRARY_PATH", dspPath, true);
         env = OrtEnvironment.getEnvironment();
         try (OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
              InputStream model = context.getAssets().open("fk.onnx")) {

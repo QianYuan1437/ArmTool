@@ -80,6 +80,23 @@ try {
       window.armWindow.size().then((v) => v.width === w && v.height === h),
     [width, height],
   )
+  await page.selectOption('#closeBehavior', 'minimize')
+  await page.waitForFunction(() =>
+    window.armWindow.size().then((v) => v.closeBehavior === 'minimize'),
+  )
+  await page.click('#winClose')
+  if (process.platform === 'win32') {
+    assert(
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].isMinimized(),
+      ),
+    )
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window.restore()
+    window.show()
+  })
   await page.click('#jointTab')
   await page.reload()
   await page.waitForFunction(() =>
@@ -87,6 +104,25 @@ try {
   )
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
   assert.equal(await page.locator('#showGrid').isChecked(), false)
+  const layout = await page.evaluate(() => {
+    const scroll = document.querySelector('.workspaceScroll')
+    const rail = document.querySelector('.rail').getBoundingClientRect()
+    const button = document.querySelector('#jointTab').getBoundingClientRect()
+    scroll.scrollTop = scroll.scrollHeight
+    const bottom = scroll.scrollTop + scroll.clientHeight
+    return {
+      centered:
+        Math.abs(rail.left + rail.right - button.left - button.right) < 2,
+      scrollable: scroll.scrollTop > 0,
+      bottom: Math.abs(scroll.scrollHeight - bottom) <= 1,
+      fixed:
+        document.querySelector('.rail').getBoundingClientRect().top ===
+        rail.top,
+      documentFits: document.scrollingElement.scrollHeight === innerHeight,
+      fitsWidth: scroll.scrollWidth === scroll.clientWidth,
+    }
+  })
+  assert(Object.values(layout).every(Boolean), JSON.stringify(layout))
   await page.click('#play')
   await page.waitForFunction(
     () => Number(document.querySelector('#scrub').value) > 0.1,
@@ -124,11 +160,20 @@ try {
 }
 
 const reopened = await _electron.launch(launchOptions)
+let exited = false
 try {
   const page = await reopened.firstWindow()
   await page.waitForFunction(() => !!window.armWindow)
   const { width, height } = await page.evaluate(() => window.armWindow.size())
   assert.deepEqual({ width, height }, expectedSize)
+  await page.click('#openSettings')
+  await page.waitForFunction(
+    () => document.querySelector('#closeBehavior').value === 'minimize',
+  )
+  const closed = reopened.waitForEvent('close')
+  await page.click('#exitNow')
+  await closed
+  exited = true
 } finally {
-  await reopened.close()
+  if (!exited) await reopened.close()
 }

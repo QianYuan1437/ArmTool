@@ -54,7 +54,6 @@ export function settings(view, invalidate) {
     document.querySelector('meta[name=theme-color]').content = dark
       ? '#1b1b24'
       : '#f7f7fb'
-    window.armWindow?.theme(dark)
     for (const btn of byId('palette').children)
       btn.setAttribute('aria-pressed', btn.dataset.accent === accent)
     if (view) {

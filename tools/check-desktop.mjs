@@ -1,21 +1,27 @@
 // Exercise the actual packaged Electron protocol, assets and renderer on both desktop runners.
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { _electron } from 'playwright-core'
 
-const app = await _electron.launch({
+const profile = await mkdtemp(path.join(tmpdir(), 'armtool-smoke-'))
+const launchOptions = {
   executablePath: path.resolve(
     process.platform === 'win32'
       ? 'release/win-unpacked/ArmTool.exe'
       : 'release/linux-unpacked/armtool',
   ),
   args: [
+    '--user-data-dir=' + profile,
     '--no-sandbox',
     '--enable-unsafe-swiftshader',
     '--use-angle=swiftshader',
   ],
   timeout: 60000,
-})
+}
+let expectedSize
+const app = await _electron.launch(launchOptions)
 try {
   const page = await app.firstWindow()
   const errors = []
@@ -54,7 +60,27 @@ try {
   await page.click('#openSettings')
   await page.selectOption('#theme', 'dark')
   await page.uncheck('#showGrid')
-  await page.click('#closeSettings')
+  await page.waitForFunction(
+    () => Number(document.querySelector('#windowWidth').value) > 0,
+  )
+  const width = Math.min(
+    1024,
+    Number(await page.locator('#windowWidth').getAttribute('max')),
+  )
+  const height = Math.min(
+    680,
+    Number(await page.locator('#windowHeight').getAttribute('max')),
+  )
+  expectedSize = { width, height }
+  await page.fill('#windowWidth', String(width))
+  await page.fill('#windowHeight', String(height))
+  await page.locator('#windowForm button').click()
+  await page.waitForFunction(
+    ([w, h]) =>
+      window.armWindow.size().then((v) => v.width === w && v.height === h),
+    [width, height],
+  )
+  await page.click('#jointTab')
   await page.reload()
   await page.waitForFunction(() =>
     document.querySelector('#dof')?.textContent.includes('7'),
@@ -65,7 +91,44 @@ try {
   await page.waitForFunction(
     () => Number(document.querySelector('#scrub').value) > 0.1,
   )
+  await page.click('#ikTab')
+  await page.selectOption('#targetMode', 'manual')
+  await page.fill('#target0', '99999')
+  await page.click('#targetPlay')
+  await page.waitForFunction(() =>
+    document
+      .querySelector('#logList li.warning')
+      ?.textContent.includes('未收敛'),
+  )
+  await page.selectOption('#logFilter', 'warning')
+  assert.match(await page.locator('#logList').innerText(), /未收敛/)
+  await page.click('#copyPose')
+  const z = Number(await page.locator('#target2').inputValue())
+  await page.fill('#target2', String(z - 12))
+  await page.click('#targetPlay')
+  await page.waitForFunction(
+    () => Number(document.querySelector('#scrub').value) > 0.05,
+  )
+  await page.click('#targetPlay')
+  const progress = await page.locator('#scrub').inputValue()
+  await page.waitForTimeout(120)
+  assert.equal(await page.locator('#scrub').inputValue(), progress)
+  await page.selectOption('#targetPath', 'iterations')
+  await page.click('#targetPlay')
+  await page.waitForFunction(
+    () => Number(document.querySelector('#scrub').value) > 0.1,
+  )
   assert.deepEqual(errors, [])
 } finally {
   await app.close()
+}
+
+const reopened = await _electron.launch(launchOptions)
+try {
+  const page = await reopened.firstWindow()
+  await page.waitForFunction(() => !!window.armWindow)
+  const { width, height } = await page.evaluate(() => window.armWindow.size())
+  assert.deepEqual({ width, height }, expectedSize)
+} finally {
+  await reopened.close()
 }

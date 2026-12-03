@@ -1,4 +1,6 @@
 import './ui/style.css'
+import './ui/workspace.css'
+import { activity } from './ui/activity'
 import { settings } from './ui/settings'
 import { styleSelects } from './ui/selects'
 import { Matrix4, Euler } from 'three'
@@ -22,14 +24,20 @@ let kin,
   localFiles = [],
   modelId = 'panda',
   busy = false
-const status = (msg, error = false) => {
-  $('status').textContent = msg
-  $('status').classList.toggle('error', error)
-}
+const status = activity(
+  $('logList'),
+  $('logFilter'),
+  $('clearLog'),
+  $('logEmpty'),
+)
+let page = 'fk',
+  solution = null
 let targetVersion = 0,
   liveTimer,
+  pendingLive = false,
   liveRunning = false
 function cancelLive() {
+  pendingLive = false
   targetVersion++
   clearTimeout(liveTimer)
   liveTimer = undefined
@@ -37,14 +45,16 @@ function cancelLive() {
 function stop() {
   cancelAnimationFrame(playing)
   playing = 0
-  $('play').textContent = '▶ 仿真'
+  $('play').textContent = '播放'
+  $('targetPlay').textContent = '播放目标轨迹'
 }
 function invalidate() {
   stop()
   track = null
   $('scrub').disabled = true
   $('scrub').value = 0
-  $('time').value = '0.00 s'
+  progress(0, 0)
+  $('scrub').setAttribute('aria-valuetext', '未生成轨迹')
   view?.setPath([])
 }
 async function task(fn) {
@@ -70,17 +80,85 @@ try {
   view = new ArmView($('scene'))
 } catch (e) {
   $('scene').textContent = '三维视图需要可用的 WebGL2 驱动。'
+  status($('scene').textContent, true)
 }
-function tab(ik) {
+const tabs = { fk: $('jointTab'), ik: $('ikTab'), settings: $('openSettings') }
+function tab(next) {
+  if (page === next) return
   cancelLive()
-  $('jointPane').hidden = ik
-  $('ikPane').hidden = !ik
-  $('jointTab').setAttribute('aria-pressed', String(!ik))
-  $('ikTab').setAttribute('aria-pressed', String(ik))
+  invalidate()
+  page = next
+  document.querySelector('.studio').dataset.page = page
+  $('jointPane').hidden = page !== 'fk'
+  $('ikPane').hidden = page !== 'ik'
+  $('settingsPane').hidden = page !== 'settings'
+  for (const [key, button] of Object.entries(tabs)) {
+    button.setAttribute('aria-selected', String(key === next))
+    button.tabIndex = key === next ? 0 : -1
+  }
+  $('points').hidden = $('addPoint').hidden = page !== 'fk'
+  $('profile').parentElement.hidden =
+    page === 'ik' && $('targetPath').value === 'iterations'
+  $('durationLabel').textContent =
+    page === 'ik' ? '回放时长 / s' : '每段时长 / s'
+  $('trackName').textContent = page === 'ik' ? '目标轨迹' : '路径点轨迹'
+  if (page === 'settings') updateWindowSize()
   syncTargetMode()
 }
-$('jointTab').onclick = () => tab(false)
-$('ikTab').onclick = () => tab(true)
+for (const [key, btn] of Object.entries(tabs)) {
+  btn.tabIndex = key === 'fk' ? 0 : -1
+  btn.onclick = () => tab(key)
+  btn.onkeydown = (e) => {
+    const keys = Object.keys(tabs),
+      i = keys.indexOf(key),
+      dest = { ArrowUp: (i + 2) % 3, ArrowDown: (i + 1) % 3, Home: 0, End: 2 }[
+        e.key
+      ]
+    if (dest !== undefined) {
+      e.preventDefault()
+      tab(keys[dest])
+      tabs[keys[dest]].focus()
+    }
+  }
+}
+async function updateWindowSize() {
+  if (!window.armWindow) return
+  try {
+    const size = await window.armWindow.size()
+    for (const [name, id] of [
+      ['Width', 'windowWidth'],
+      ['Height', 'windowHeight'],
+    ]) {
+      const el = $(id)
+      el.min = size['min' + name]
+      el.max = size['max' + name]
+      el.value = size[name.toLowerCase()]
+    }
+  } catch (e) {
+    status(e.message, true)
+  }
+}
+if (window.armWindow) {
+  document.body.classList.add('desktop')
+  $('windowCard').hidden = false
+  $('windowForm').onsubmit = async (e) => {
+    e.preventDefault()
+    try {
+      const size = await window.armWindow.resize(
+        $('windowWidth').valueAsNumber,
+        $('windowHeight').valueAsNumber,
+      )
+      status('窗口尺寸已保存 · ' + size.width + ' × ' + size.height)
+      await updateWindowSize()
+    } catch (err) {
+      status(err.message, true)
+    }
+  }
+}
+function forgetSolution() {
+  solution = null
+  if (page === 'ik') invalidate()
+}
 const inputs = []
 for (const [i, label] of [
   'X / mm',
@@ -126,6 +204,7 @@ function writeFields(p, e, dragging = false) {
   ;[...p.map((x) => x * 1000), e.x / rad, e.y / rad, e.z / rad].forEach(
     (x, i) => (inputs[i].value = x.toFixed(5)),
   )
+  forgetSolution()
   $('ikResult').value = ''
   if (dragging) targetVersion++
   else cancelLive()
@@ -153,6 +232,7 @@ function syncTargetMode() {
 }
 function sampleTarget() {
   poseToFields(kin.randomTarget().pose)
+  status('已采样可达目标')
 }
 $('targetMode').onchange = () => {
   cancelLive()
@@ -170,6 +250,7 @@ $('liveSolve').onchange = cancelLive
 for (const el of inputs)
   el.oninput = () => {
     cancelLive()
+    forgetSolution()
     $('ikResult').value = ''
     $('targetMode').value = 'manual'
     syncTargetMode()
@@ -178,12 +259,14 @@ for (const el of inputs)
 for (const id of ['solver', 'seedMode'])
   $(id).onchange = () => {
     cancelLive()
+    forgetSolution()
     $('ikResult').value = ''
   }
 if (view) {
   view.onTarget = (p, e) => {
     writeFields(p.toArray(), e, true)
-    if ($('liveSolve').checked && !liveTimer && !liveRunning)
+    pendingLive = $('liveSolve').checked
+    if (pendingLive && !liveTimer && !liveRunning)
       liveTimer = setTimeout(live, 32)
   }
 } else {
@@ -201,15 +284,16 @@ async function live() {
   )
     return
   liveRunning = true
+  pendingLive = false
   const version = targetVersion
   try {
-    await solveTarget(version)
+    await solveTarget(version, true, true)
   } catch (e) {
     if (version === targetVersion) status(e.message, true)
   } finally {
     liveRunning = false
     if (
-      version !== targetVersion &&
+      pendingLive &&
       $('dragOptions').offsetParent &&
       $('liveSolve').checked &&
       !busy
@@ -265,12 +349,22 @@ function buildJoints() {
       el.setAttribute('aria-label', name + ' ' + unit.textContent)
       el.addEventListener(el === range ? 'input' : 'change', () => {
         stop()
+        forgetSolution()
         const value = el.valueAsNumber
         if (Number.isFinite(value))
           q[i] = Math.min(kin.upper[i], Math.max(kin.lower[i], value / factor))
         draw()
       })
     }
+    row.addEventListener('change', () =>
+      status(
+        name +
+          ' → ' +
+          (q[i] * coordFactor(i)).toFixed(2) +
+          ' ' +
+          unit.textContent,
+      ),
+    )
     row.append(label, num, unit, range)
     $('joints').append(row)
   })
@@ -286,6 +380,7 @@ function drawPoints() {
     go.title = '查看此点的关节位姿'
     go.onclick = () => {
       stop()
+      forgetSolution()
       q = p.slice()
       draw()
     }
@@ -293,6 +388,7 @@ function drawPoints() {
     del.setAttribute('aria-label', '删除点 ' + (i + 1))
     del.onclick = () => {
       points.splice(i, 1)
+      status('已删除路径点 ' + (i + 1))
       invalidate()
       drawPoints()
     }
@@ -338,7 +434,7 @@ async function activate(s, id, files = [], tree = null, tip = null) {
   status(
     missing?.length
       ? '以下几何未载入，已叠加运动链：' + missing.join('、')
-      : '',
+      : '已载入 ' + (names[id] || s.name) + ' · ' + s.ndof + ' 自由度',
     !!missing?.length,
   )
 }
@@ -358,9 +454,16 @@ $('model').onchange = () =>
 $('home').onclick = () => {
   stop()
   q = kin.home.slice()
+  forgetSolution()
   draw()
+  status('关节已复位')
 }
-$('fit').onclick = () => view?.fit(kin.frames(q))
+$('fit').onclick = () => {
+  if (view) {
+    view.fit(kin.frames(q))
+    status('视图已适配')
+  }
+}
 $('dhText').value = demoDH
 $('dhOpen').onclick = () => {
   $('dhError').value = ''
@@ -373,6 +476,7 @@ $('applyDH').onclick = async () => {
     await task(() => activate(spec, 'custom'))
   } catch (e) {
     $('dhError').value = e.message
+    status(e.message, true)
   }
 }
 $('urdfOpen').onclick = () => {
@@ -422,7 +526,9 @@ $('tip').onchange = () =>
     }
   })
 $('solve').onclick = () => task(() => solveTarget(targetVersion))
-async function solveTarget(version) {
+async function solveTarget(version, apply = true, liveMode = false) {
+  const start = q.slice()
+  if (!liveMode) forgetSolution()
   const values = targetValues()
   if (!values) throw Error('请完整输入六维目标位姿')
   const { p, rpy } = values,
@@ -437,7 +543,7 @@ async function solveTarget(version) {
     p,
     R: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]],
   }
-  status('正在求解…')
+
   await new Promise((r) => setTimeout(r, 20))
   const t = performance.now(),
     { best, device } = await inverse(
@@ -446,11 +552,19 @@ async function solveTarget(version) {
       seed,
       $('solver').value,
       $('backend').value,
+      true,
     )
   if (version !== targetVersion) return
   if (best.converged) {
-    q = best.q
-    draw()
+    solution = {
+      start,
+      end: best.q.slice(),
+      history: best.history.map((step) => step.q),
+    }
+    if (apply) {
+      q = best.q.slice()
+      draw()
+    }
   }
   $('ikResult').value =
     (best.converged ? '已达到目标' : '未收敛，保留当前位姿') +
@@ -460,35 +574,54 @@ async function solveTarget(version) {
     (best.rot / rad).toFixed(4) +
     '°'
   status(
-    '候选位姿：' +
+    $('ikResult').value +
+      ' · ' +
       device +
-      ' · CPU 精解 · ' +
+      ' · ' +
       (performance.now() - t).toFixed(1) +
       ' ms',
+    !best.converged,
+    liveMode ? 'live' : '',
   )
+  return best.converged
 }
 $('addPoint').onclick = () => {
   if (points.length >= 32) return status('最多 32 个路径点', true)
   points.push(q.slice())
+  status('已记录路径点 ' + points.length)
   invalidate()
   drawPoints()
 }
-for (const id of ['duration', 'profile'])
+for (const id of ['duration', 'profile', 'targetPath'])
   $(id).onchange = () => {
     invalidate()
-    status('')
+    $('profile').parentElement.hidden =
+      page === 'ik' && $('targetPath').value === 'iterations'
   }
 if (!window.ArmNative) $('backend').querySelector('[value=htp]').disabled = true
 async function compute() {
-  if (track) return
-  status('正在计算轨迹…')
-  await new Promise((r) => setTimeout(r, 20))
-  const t = performance.now(),
+  if (track) return true
+  if (page === 'ik' && !solution && !(await solveTarget(targetVersion, false)))
+    return false
+  const duration = $('duration').valueAsNumber
+  if (!Number.isFinite(duration) || duration < 0.1 || duration > 60)
+    throw Error('轨迹时长需在 0.1 至 60 秒之间')
+  const t = performance.now()
+  let motion
+  if (page === 'ik' && $('targetPath').value === 'iterations') {
+    const history = solution.history
+    const samples = history.length === 1 ? [history[0], history[0]] : history
+    motion = {
+      samples,
+      times: samples.map((_, i) => (duration * i) / (samples.length - 1)),
+    }
+  } else {
     motion = sampleMotion(
-      points,
-      $('duration').valueAsNumber,
+      page === 'ik' ? [solution.start, solution.end] : points,
+      duration,
       $('profile').value,
     )
+  }
   const { poses, device } = await batchFK(
     kin,
     motion.samples,
@@ -497,6 +630,8 @@ async function compute() {
   track = { ...motion, poses }
   view?.setPath(poses)
   $('scrub').disabled = false
+  $('scrub').step = 1 / (motion.samples.length - 1)
+  progress(0, motion.times.at(-1))
   status(
     device +
       ' · ' +
@@ -505,44 +640,63 @@ async function compute() {
       (performance.now() - t).toFixed(1) +
       ' ms',
   )
+  return true
+}
+function progress(time, total) {
+  $('time').value = time.toFixed(2) + ' / ' + total.toFixed(2) + ' s'
+  $('scrub').style.setProperty(
+    '--played',
+    (total ? (100 * time) / total : 0) + '%',
+  )
+  $('scrub').setAttribute(
+    'aria-valuetext',
+    time.toFixed(2) + ' 秒，共 ' + total.toFixed(2) + ' 秒',
+  )
 }
 function seek(fraction) {
   const i = Math.min(
     track.samples.length - 1,
     Math.max(0, Math.round(fraction * (track.samples.length - 1))),
   )
+  if (page === 'fk') solution = null
   q = track.samples[i].slice()
   draw()
   $('scrub').value = fraction
-  $('time').value = track.times[i].toFixed(2) + ' s'
+  progress(track.times[i], track.times.at(-1))
 }
 $('scrub').oninput = () => {
   stop()
   if (track) seek(Number($('scrub').value))
 }
-$('play').onclick = () => {
+function togglePlayback() {
   if (playing) {
+    status('暂停 · ' + $('time').value)
     stop()
     return
   }
   task(async () => {
-    await compute()
+    if (!(await compute())) return
     const total = track.times.at(-1),
       f = Number($('scrub').value)
     const start = performance.now() - (f >= 0.999 ? 0 : f) * total * 1000
-    $('play').textContent = 'Ⅱ 暂停'
+    $('play').textContent = $('targetPlay').textContent = '暂停'
+    status('播放' + $('trackName').textContent)
     const tick = (now) => {
       const fraction = Math.min(1, (now - start) / (total * 1000))
       seek(fraction)
       if (fraction < 1) playing = requestAnimationFrame(tick)
-      else stop()
+      else {
+        stop()
+        status('播放完成 · ' + total.toFixed(2) + ' s')
+      }
     }
     playing = requestAnimationFrame(tick)
   })
 }
+$('play').onclick = $('targetPlay').onclick = togglePlayback
 $('csv').onclick = () =>
   task(async () => {
-    await compute()
+    if (!(await compute())) return
     const header = [
       'time_s',
       ...q.map(
@@ -562,6 +716,7 @@ $('csv').onclick = () =>
       ),
     )
     const csv = [header.join(','), ...rows].join('\r\n')
+    status('导出 CSV · ' + track.samples.length + ' 个样本')
     if (window.ArmNative) {
       ArmNative.saveCsv(csv)
       return
@@ -573,6 +728,22 @@ $('csv').onclick = () =>
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   })
+$('settingsPane').addEventListener('change', (e) => {
+  const el = e.target
+  if (el.tagName === 'SELECT' || el.type === 'checkbox')
+    status(
+      '设置 · ' +
+        (el.labels?.[0]?.firstChild?.textContent?.trim() ||
+          el.labels?.[0]?.textContent?.trim() ||
+          el.id) +
+        ' · ' +
+        (el.type === 'checkbox'
+          ? el.checked
+            ? '开启'
+            : '关闭'
+          : el.selectedOptions[0].textContent),
+    )
+})
 settings(view, () => {
   cancelLive()
   invalidate()

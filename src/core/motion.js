@@ -26,7 +26,7 @@ export function sampleMotion(points, seconds, kind) {
   }
   return { samples, times }
 }
-export async function inverse(kin, target, q, method, backend) {
+export async function inverse(kin, target, q, method, backend, record = false) {
   const rng = mulberry32(1437)
   const seeds = [
     q,
@@ -39,7 +39,7 @@ export async function inverse(kin, target, q, method, backend) {
     .sort((a, b) => selectionScore(a.pos, a.rot) - selectionScore(b.pos, b.rot))
   let best
   for (const i of new Set([0, ...ranked.slice(0, 5).map((r) => r.i)])) {
-    const result = solveIK(kin, method, target, seeds[i], { record: false })
+    const result = solveIK(kin, method, target, seeds[i], { record })
     if (
       !best ||
       selectionScore(result.pos, result.rot) <

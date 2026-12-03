@@ -1,0 +1,129 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { STLLoader } from 'three/addons/loaders/STLLoader.js'
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
+import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js'
+
+const v=p=>new T.Vector3(...p)
+const material=color=>new T.MeshStandardMaterial({color,roughness:.55,metalness:.17})
+function setPose(o,{p,R}) {
+  o.matrixAutoUpdate=false
+  o.matrix.set(R[0],R[1],R[2],p[0],R[3],R[4],R[5],p[1],R[6],R[7],R[8],p[2],0,0,0,1)
+  o.matrixWorldNeedsUpdate=true
+}
+function dispose(o) {
+  o.traverse(n=>{n.geometry?.dispose(); for(const m of [].concat(n.material||[])) m.dispose()})
+}
+function resolveFile(path,files) {
+  const normalized=path.replace(/^package:\/\//,'').replaceAll('\\','/')
+  const byPath=files.filter(f=>(f.webkitRelativePath||f.name).endsWith('/'+normalized) || (f.webkitRelativePath||f.name)===normalized)
+  const matches=byPath.length?byPath:files.filter(f=>f.name===normalized.split('/').pop())
+  return matches.length===1?matches[0]:null
+}
+async function visual(desc,files) {
+  const mat=material(new T.Color(...desc.rgba.slice(0,3)))
+  let o
+  if(desc.kind==='box') o=new T.Mesh(new T.BoxGeometry(...desc.size),mat)
+  if(desc.kind==='sphere') o=new T.Mesh(new T.SphereGeometry(desc.size[0],24,16),mat)
+  if(desc.kind==='cylinder') {
+    const [r,h]=desc.size
+    o=new T.Mesh(new T.CylinderGeometry(r,r,h,32).rotateX(Math.PI/2),mat)
+  }
+  if(desc.kind==='mesh') {
+    const file=resolveFile(desc.file,files)
+    if(!file) throw Error(desc.file)
+    const buffer=await file.arrayBuffer(), ext=file.name.split('.').pop().toLowerCase()
+    const manager=new T.LoadingManager()
+    const urls=[]
+    manager.setURLModifier(path=>{
+      if(/^(blob:|data:)/.test(path)) return path
+      const f=resolveFile(decodeURIComponent(path),files)
+      if(!f) throw Error(path)
+      const url=URL.createObjectURL(f); urls.push(url); return url
+    })
+    try {
+      if(ext==='stl') o=new T.Mesh(new STLLoader().parse(buffer),mat)
+      else if(ext==='obj') o=new OBJLoader().parse(new TextDecoder().decode(buffer))
+      else if(ext==='dae') o=new ColladaLoader(manager).parse(new TextDecoder().decode(buffer),'').scene
+      else if(ext==='glb' || ext==='gltf') o=(await new GLTFLoader(manager).parseAsync(buffer,'')).scene
+      else throw Error(desc.file)
+      o.scale.multiply(v(desc.scale))
+    } finally { for(const url of urls) setTimeout(()=>URL.revokeObjectURL(url),2000) }
+  }
+  const group=new T.Group()
+  group.matrixAutoUpdate=false; group.matrix.fromArray(desc.matrix); group.add(o)
+  return group
+}
+export class ArmView {
+  constructor(el) {
+    this.el=el
+    this.scene=new T.Scene(); this.scene.background=new T.Color(0xe8eff3)
+    this.camera=new T.PerspectiveCamera(34,1,.001,200)
+    this.camera.up.set(0,0,1)
+    this.renderer=new T.WebGLRenderer({antialias:true,alpha:false})
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+    el.prepend(this.renderer.domElement)
+    this.controls=new OrbitControls(this.camera,this.renderer.domElement)
+    this.controls.addEventListener('change',()=>this.render())
+    this.controls.maxPolarAngle=Math.PI*.95
+    this.scene.add(new T.HemisphereLight(0xffffff,0x8495aa,2.3))
+    const key=new T.DirectionalLight(0xfffaf0,2.7); key.position.set(2,-3,4); this.scene.add(key)
+    this.grid=new T.GridHelper(4,40,0x91a8b5,0xc0cfd7); this.grid.rotation.x=Math.PI/2; this.grid.position.z=-.003
+    this.scene.add(this.grid,new T.AxesHelper(.17))
+    this.tcp=new T.AxesHelper(.1); this.scene.add(this.tcp)
+    this.path=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xd05b39})); this.scene.add(this.path)
+    new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight
+      if(w && h){this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.render()}
+    }).observe(el)
+  }
+  async model(kin,dir,files,frames) {
+    const group=new T.Group(), nodes=Array.from({length:kin.n+1},()=>new T.Group())
+    group.add(...nodes)
+    const missing=[]
+    if(dir) await Promise.all(kin.spec.links.map(async l=>{
+      const mesh=(await new GLTFLoader().loadAsync(dir+l.file)).scene
+      nodes[l.joint+1].add(mesh)
+    }))
+    else for(const desc of kin.spec.visuals||[]) {
+      try { nodes[desc.frame].add(await visual(desc,files)) }
+      catch(e) {missing.push(e.message)}
+    }
+    const skeleton=!dir && (!kin.spec.visuals.length || missing.length)
+    if(this.group){this.scene.remove(this.group);dispose(this.group)}
+    this.group=group;this.nodes=nodes;this.scene.add(group);this.bones=[]
+    if(skeleton) {
+      for(let i=0;i<=kin.n;i++){
+        const bone=new T.Mesh(new T.CylinderGeometry(1,1,1,16),material(0x465883))
+        const dot=new T.Mesh(new T.SphereGeometry(1,20,12),material(0xe7a440))
+        group.add(bone,dot);this.bones.push({bone,dot})
+      }
+    }
+    this.setPath([]); this.pose(frames); this.fit(frames)
+    return missing
+  }
+  fit(f) {
+    const box=new T.Box3().setFromObject(this.group)
+    for(const p of [...f.jointPos,f.ee.p]) box.expandByPoint(v(p))
+    const center=box.getCenter(new T.Vector3())
+    const span=Math.max(.12,box.getSize(new T.Vector3()).length())
+    this.controls.target.copy(center)
+    this.camera.position.copy(center).add(new T.Vector3(1.1,-1.55,.9).multiplyScalar(span*1.15))
+    this.camera.near=span/1000;this.camera.far=span*120;this.camera.updateProjectionMatrix()
+    this.controls.update();this.render()
+  }
+  pose(f) {
+    f.links.forEach((p,i)=>setPose(this.nodes[i],p));setPose(this.tcp,f.ee)
+    const pts=[f.links[0].p,...f.jointPos,f.ee.p].map(v)
+    const radius=Math.max(.0001,pts.reduce((s,p,i)=>s+(i?p.distanceTo(pts[i-1]):0),0)*.018)
+    this.bones.forEach(({bone,dot},i)=>{
+      const a=pts[i],b=pts[i+1],axis=b.clone().sub(a)
+      bone.position.copy(a).lerp(b,.5);bone.scale.set(radius,axis.length(),radius)
+      if(axis.lengthSq()) bone.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize())
+      dot.position.copy(b);dot.scale.setScalar(radius*1.65)
+    })
+    this.render()
+  }
+  setPath(poses) { this.path.geometry.dispose(); this.path.geometry=new T.BufferGeometry().setFromPoints(poses.map(p=>v(p.p)));this.render() }
+  render(){this.renderer.render(this.scene,this.camera)}
+}

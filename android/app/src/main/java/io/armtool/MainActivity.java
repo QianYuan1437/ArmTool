@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
         kernel = new HtpKernel(this);
         view = new WebView(this);
         view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.addJavascriptInterface(new Bridge(), "ArmNative");

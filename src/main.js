@@ -1,4 +1,6 @@
 import './ui/style.css'
+import { settings } from './ui/settings'
+import { styleSelects } from './ui/selects'
 import { Matrix4, Euler } from 'three'
 import { Kinematics } from './core/kinematics'
 import { SOLVERS } from './core/solvers'
@@ -24,6 +26,14 @@ const status = (msg, error = false) => {
   $('status').textContent = msg
   $('status').classList.toggle('error', error)
 }
+let targetVersion = 0,
+  liveTimer,
+  liveRunning = false
+function cancelLive() {
+  targetVersion++
+  clearTimeout(liveTimer)
+  liveTimer = undefined
+}
 function stop() {
   cancelAnimationFrame(playing)
   playing = 0
@@ -40,6 +50,8 @@ function invalidate() {
 async function task(fn) {
   if (busy) return
   busy = true
+  cancelLive()
+  $('openSettings').disabled = true
   stop()
   document.querySelector('main').inert = true
   $('backend').disabled = true
@@ -49,6 +61,7 @@ async function task(fn) {
     status(e.message || String(e), true)
   } finally {
     busy = false
+    $('openSettings').disabled = false
     document.querySelector('main').inert = false
     $('backend').disabled = false
   }
@@ -59,10 +72,12 @@ try {
   $('scene').textContent = '三维视图需要可用的 WebGL2 驱动。'
 }
 function tab(ik) {
+  cancelLive()
   $('jointPane').hidden = ik
   $('ikPane').hidden = !ik
   $('jointTab').setAttribute('aria-pressed', String(!ik))
   $('ikTab').setAttribute('aria-pressed', String(ik))
+  syncTargetMode()
 }
 $('jointTab').onclick = () => tab(false)
 $('ikTab').onclick = () => tab(true)
@@ -87,8 +102,7 @@ for (const [i, label] of [
 }
 for (const s of SOLVERS) $('solver').add(new Option(s.label, s.id))
 $('solver').value = 'LM'
-function copyPose() {
-  const { p, R } = kin.fk(q)
+function poseToFields({ p, R }) {
   const m = new Matrix4().set(
     ...R.slice(0, 3),
     0,
@@ -102,11 +116,109 @@ function copyPose() {
     1,
   )
   const e = new Euler().setFromRotationMatrix(m, 'ZYX')
+  writeFields(p, e)
+  updateMarker()
+}
+function copyPose() {
+  poseToFields(kin.fk(q))
+}
+function writeFields(p, e, dragging = false) {
   ;[...p.map((x) => x * 1000), e.x / rad, e.y / rad, e.z / rad].forEach(
     (x, i) => (inputs[i].value = x.toFixed(5)),
   )
+  $('ikResult').value = ''
+  if (dragging) targetVersion++
+  else cancelLive()
 }
-$('copyPose').onclick = copyPose
+function targetValues() {
+  const v = inputs.map((el) => el.valueAsNumber)
+  if (v.some((x) => !Number.isFinite(x))) return null
+  return {
+    p: v.slice(0, 3).map((x) => x / 1000),
+    rpy: v.slice(3).map((x) => x * rad),
+  }
+}
+function updateMarker() {
+  const v = targetValues()
+  if (v) view?.setTarget(v.p, v.rpy)
+}
+function syncTargetMode() {
+  const mode = $('targetMode').value
+  $('resample').hidden = mode !== 'random'
+  $('dragOptions').hidden = mode !== 'drag'
+  view?.targetMode(
+    !$('ikPane').hidden && !!kin,
+    mode === 'drag' ? $('dragMode').value : null,
+  )
+}
+function sampleTarget() {
+  poseToFields(kin.randomTarget().pose)
+}
+$('targetMode').onchange = () => {
+  cancelLive()
+  if ($('targetMode').value === 'random') sampleTarget()
+  syncTargetMode()
+}
+$('resample').onclick = sampleTarget
+$('copyPose').onclick = () => {
+  $('targetMode').value = 'manual'
+  syncTargetMode()
+  copyPose()
+}
+$('dragMode').onchange = syncTargetMode
+$('liveSolve').onchange = cancelLive
+for (const el of inputs)
+  el.oninput = () => {
+    cancelLive()
+    $('ikResult').value = ''
+    $('targetMode').value = 'manual'
+    syncTargetMode()
+    updateMarker()
+  }
+for (const id of ['solver', 'seedMode'])
+  $(id).onchange = () => {
+    cancelLive()
+    $('ikResult').value = ''
+  }
+if (view) {
+  view.onTarget = (p, e) => {
+    writeFields(p.toArray(), e, true)
+    if ($('liveSolve').checked && !liveTimer && !liveRunning)
+      liveTimer = setTimeout(live, 32)
+  }
+} else {
+  $('targetMode').querySelector('[value=drag]').disabled = true
+  $('viewBall').hidden = true
+}
+async function live() {
+  liveTimer = undefined
+  if (
+    liveRunning ||
+    busy ||
+    !$('liveSolve').checked ||
+    $('ikPane').hidden ||
+    $('targetMode').value !== 'drag'
+  )
+    return
+  liveRunning = true
+  const version = targetVersion
+  try {
+    await solveTarget(version)
+  } catch (e) {
+    if (version === targetVersion) status(e.message, true)
+  } finally {
+    liveRunning = false
+    if (
+      version !== targetVersion &&
+      $('dragOptions').offsetParent &&
+      $('liveSolve').checked &&
+      !busy
+    ) {
+      clearTimeout(liveTimer)
+      liveTimer = setTimeout(live, 65)
+    }
+  }
+}
 const coordFactor = (i) =>
   kin.spec.joint_types?.[i] === 'prismatic' ? 1000 : 1 / rad
 function draw() {
@@ -218,13 +330,15 @@ async function activate(s, id, files = [], tree = null, tip = null) {
   invalidate()
   buildJoints()
   draw()
+  $('targetMode').value = 'manual'
   copyPose()
+  syncTargetMode()
   drawPoints()
   $('ikResult').value = ''
   status(
     missing?.length
       ? '以下几何未载入，已叠加运动链：' + missing.join('、')
-      : '已载入模型 · 轨迹含两个示例路径点',
+      : '',
     !!missing?.length,
   )
 }
@@ -307,58 +421,62 @@ $('tip').onchange = () =>
       throw e
     }
   })
-$('solve').onclick = () =>
-  task(async () => {
-    const values = inputs.map((el) => el.valueAsNumber)
-    if (!values.every(Number.isFinite)) throw Error('请完整输入六维目标位姿')
-    const p = values.slice(0, 3).map((x) => x / 1000),
-      m = transform(
-        p,
-        values.slice(3).map((x) => x * rad),
-      ).elements
-    const target = {
-      p,
-      R: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]],
-    }
-    status('正在求解…')
-    await new Promise((r) => setTimeout(r, 20))
-    const t = performance.now(),
-      { best, device } = await inverse(
-        kin,
-        target,
-        q,
-        $('solver').value,
-        $('backend').value,
-      )
-    if (best.converged) {
-      q = best.q
-      draw()
-    }
-    $('ikResult').value =
-      (best.converged ? '已达到目标' : '未收敛，保留当前位姿') +
-      ' · 位置误差 ' +
-      (1000 * best.pos).toFixed(3) +
-      ' mm · 角误差 ' +
-      (best.rot / rad).toFixed(4) +
-      '°'
-    status(
-      '候选位姿：' +
-        device +
-        ' · CPU 精解 · ' +
-        (performance.now() - t).toFixed(1) +
-        ' ms',
+$('solve').onclick = () => task(() => solveTarget(targetVersion))
+async function solveTarget(version) {
+  const values = targetValues()
+  if (!values) throw Error('请完整输入六维目标位姿')
+  const { p, rpy } = values,
+    m = transform(p, rpy).elements
+  const seed =
+    $('seedMode').value === 'current'
+      ? q
+      : $('seedMode').value === 'home'
+        ? kin.home
+        : kin.sampleQ()
+  const target = {
+    p,
+    R: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]],
+  }
+  status('正在求解…')
+  await new Promise((r) => setTimeout(r, 20))
+  const t = performance.now(),
+    { best, device } = await inverse(
+      kin,
+      target,
+      seed,
+      $('solver').value,
+      $('backend').value,
     )
-  })
+  if (version !== targetVersion) return
+  if (best.converged) {
+    q = best.q
+    draw()
+  }
+  $('ikResult').value =
+    (best.converged ? '已达到目标' : '未收敛，保留当前位姿') +
+    ' · 位置误差 ' +
+    (1000 * best.pos).toFixed(3) +
+    ' mm · 角误差 ' +
+    (best.rot / rad).toFixed(4) +
+    '°'
+  status(
+    '候选位姿：' +
+      device +
+      ' · CPU 精解 · ' +
+      (performance.now() - t).toFixed(1) +
+      ' ms',
+  )
+}
 $('addPoint').onclick = () => {
   if (points.length >= 32) return status('最多 32 个路径点', true)
   points.push(q.slice())
   invalidate()
   drawPoints()
 }
-for (const id of ['duration', 'profile', 'backend'])
+for (const id of ['duration', 'profile'])
   $(id).onchange = () => {
     invalidate()
-    status('参数已更新，下次运行将重新计算')
+    status('')
   }
 if (!window.ArmNative) $('backend').querySelector('[value=htp]').disabled = true
 async function compute() {
@@ -455,4 +573,10 @@ $('csv').onclick = () =>
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
   })
+settings(view, () => {
+  cancelLive()
+  invalidate()
+})
+styleSelects()
+$('siteNav').hidden = !/\/studio\/(index\.html)?$/.test(location.pathname)
 task(() => preset('panda'))

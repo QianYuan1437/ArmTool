@@ -1,0 +1,98 @@
+.project {
+  display: grid;
+  grid-template-columns: 1fr;
+  max-width: 1290px;
+  gap: 20px;
+}
+.intro,
+.origins {
+  border-radius: var(--card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 4fr 5fr;
+  overflow: hidden;
+}
+.introText {
+  align-self: center;
+  padding: clamp(20px, 4vw, 60px);
+}
+.intro h1 {
+  font-size: clamp(26px, 3vw, 46px);
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.intro p {
+  max-width: 30em;
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.75;
+  margin: 16px 0 22px;
+}
+.introActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actionLink {
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.actionLink:hover {
+  background: var(--tint);
+}
+.actionLink.launch {
+  background: var(--blue);
+  color: var(--surface);
+  border-color: var(--blue);
+}
+.preview {
+  display: block;
+  min-height: 220px;
+}
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.origins {
+  padding: clamp(14px, 2.4vw, 28px);
+}
+.origins .tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 14px;
+}
+.origins .tabs button {
+  flex: auto;
+}
+iframe {
+  display: block;
+  width: 100%;
+  height: clamp(380px, 62vh, 680px);
+  border-radius: var(--control);
+  border: 1px solid var(--line);
+  background: white;
+}
+@media (max-width: 780px) {
+  .project {
+    display: grid;
+  }
+  .intro {
+    grid-template-columns: 1fr;
+  }
+  .preview {
+    min-height: 0;
+  }
+  .preview img {
+    max-height: 240px;
+  }
+  .intro p {
+    margin: 10px 0 16px;
+  }
+}

@@ -40,6 +40,27 @@ try {
   await page.waitForFunction(() =>
     document.querySelector('#ikResult').textContent.includes('已达到目标'),
   )
+  await page.selectOption('#targetMode', 'random')
+  const random = await page.locator('#target0').inputValue()
+  await page.click('#resample')
+  assert.notEqual(await page.locator('#target0').inputValue(), random)
+  await page.selectOption('#targetMode', 'drag')
+  await page.selectOption('#dragMode', 'rotate')
+  await page.check('#liveSolve')
+  const before = await page.locator('#target0').inputValue()
+  await page.locator('#viewBall').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.locator('#target0').inputValue(), before)
+  await page.click('#openSettings')
+  await page.selectOption('#theme', 'dark')
+  await page.uncheck('#showGrid')
+  await page.click('#closeSettings')
+  await page.reload()
+  await page.waitForFunction(() =>
+    document.querySelector('#dof')?.textContent.includes('7'),
+  )
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
+  assert.equal(await page.locator('#showGrid').isChecked(), false)
   await page.click('#play')
   await page.waitForFunction(
     () => Number(document.querySelector('#scrub').value) > 0.1,

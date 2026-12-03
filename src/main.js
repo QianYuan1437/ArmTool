@@ -63,6 +63,7 @@ async function task(fn) {
   cancelLive()
   $('openSettings').disabled = true
   stop()
+  document.querySelector('.rail').inert = true
   document.querySelector('main').inert = true
   $('backend').disabled = true
   try {
@@ -72,6 +73,7 @@ async function task(fn) {
   } finally {
     busy = false
     $('openSettings').disabled = false
+    document.querySelector('.rail').inert = false
     document.querySelector('main').inert = false
     $('backend').disabled = false
   }
@@ -87,6 +89,7 @@ function tab(next) {
   if (page === next) return
   cancelLive()
   invalidate()
+  document.querySelector('.workspaceScroll').scrollTop = 0
   page = next
   document.querySelector('.studio').dataset.page = page
   $('jointPane').hidden = page !== 'fk'
@@ -125,6 +128,7 @@ async function updateWindowSize() {
   if (!window.armWindow) return
   try {
     const size = await window.armWindow.size()
+    $('closeBehavior').value = size.closeBehavior
     for (const [name, id] of [
       ['Width', 'windowWidth'],
       ['Height', 'windowHeight'],
@@ -139,7 +143,11 @@ async function updateWindowSize() {
   }
 }
 if (window.armWindow) {
-  document.body.classList.add('desktop')
+  document.querySelector('.windowGrip').hidden = false
+  document.querySelector('.windowControls').hidden = false
+  $('winMin').onclick = () => window.armWindow.action('minimize')
+  $('winMax').onclick = () => window.armWindow.action('maximize')
+  $('winClose').onclick = () => window.armWindow.action('close')
   $('windowCard').hidden = false
   $('windowForm').onsubmit = async (e) => {
     e.preventDefault()
@@ -154,6 +162,24 @@ if (window.armWindow) {
       status(err.message, true)
     }
   }
+}
+const nativeWindow = window.armWindow || window.ArmNative
+if (nativeWindow) {
+  $('closeCard').hidden = false
+  if (window.ArmNative) {
+    $('closeLabel').textContent = '按系统返回键时'
+    $('closeBehavior').value = ArmNative.getCloseBehavior()
+  }
+  $('closeBehavior').onchange = async () => {
+    try {
+      await nativeWindow.setCloseBehavior($('closeBehavior').value)
+    } catch (error) {
+      status(error.message, true)
+      await updateWindowSize()
+    }
+  }
+  $('minimizeNow').onclick = () => nativeWindow.action('minimize')
+  $('exitNow').onclick = () => nativeWindow.action('exit')
 }
 function forgetSolution() {
   solution = null

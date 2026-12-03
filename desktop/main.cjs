@@ -42,6 +42,11 @@ app.whenReady().then(() => {
   try {
     saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}
   } catch {}
+  let closeBehavior = saved.closeBehavior === 'minimize' ? 'minimize' : 'exit'
+  let quitting = false
+  app.on('before-quit', () => {
+    quitting = true
+  })
   const area = screen.getPrimaryDisplay().workAreaSize
   function clamp(value, min, max, fallback) {
     return Math.min(
@@ -58,8 +63,7 @@ app.whenReady().then(() => {
     minWidth: Math.min(400, area.width),
     minHeight: Math.min(420, area.height),
     resizable: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#ffffff', symbolColor: '#282934', height: 48 },
+    frame: false,
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -82,6 +86,7 @@ app.whenReady().then(() => {
     return {
       width,
       height,
+      closeBehavior,
       minWidth: Math.min(area.width, 400),
       minHeight: Math.min(area.height, 420),
       maxWidth: area.width,
@@ -94,7 +99,12 @@ app.whenReady().then(() => {
     try {
       fs.writeFileSync(
         tmp,
-        JSON.stringify({ width, height, maximized: window.isMaximized() }),
+        JSON.stringify({
+          width,
+          height,
+          maximized: window.isMaximized(),
+          closeBehavior,
+        }),
       )
       fs.renameSync(tmp, stateFile)
     } catch (error) {
@@ -128,15 +138,32 @@ app.whenReady().then(() => {
     remember()
     return sizes()
   })
-  ipcMain.on('window:theme', (event, dark) => {
-    if (trusted(event))
-      window.setTitleBarOverlay({
-        height: 48,
-        color: dark ? '#22222c' : '#ffffff',
-        symbolColor: dark ? '#f0eff5' : '#282934',
-      })
+  ipcMain.handle('window:close-behavior', (event, mode) => {
+    if (!trusted(event) || !['exit', 'minimize'].includes(mode))
+      throw Error('无效的关闭设置')
+    closeBehavior = mode
+    remember()
   })
-  window.on('close', remember)
+  ipcMain.on('window:action', (event, action) => {
+    if (!trusted(event)) return
+    if (action === 'minimize') window.minimize()
+    if (action === 'maximize') {
+      if (window.isMaximized()) window.unmaximize()
+      else window.maximize()
+    }
+    if (action === 'close') window.close()
+    if (action === 'exit') app.quit()
+  })
+  window.on('query-session-end', () => {
+    quitting = true
+  })
+  window.on('close', (event) => {
+    remember()
+    if (!quitting && closeBehavior === 'minimize') {
+      event.preventDefault()
+      window.minimize()
+    }
+  })
   window.once('ready-to-show', () => {
     if (saved.maximized === true) window.maximize()
     window.show()

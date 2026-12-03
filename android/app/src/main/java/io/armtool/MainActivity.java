@@ -19,7 +19,12 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         kernel = new HtpKernel(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         view = new WebView(this);
+        view.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
@@ -55,6 +60,16 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        @JavascriptInterface public String getCloseBehavior() {
+            return getPreferences(MODE_PRIVATE).getString("closeBehavior", "exit");
+        }
+        @JavascriptInterface public void setCloseBehavior(String mode) {
+            if ("exit".equals(mode) || "minimize".equals(mode))
+                getPreferences(MODE_PRIVATE).edit().putString("closeBehavior", mode).apply();
+        }
+        @JavascriptInterface public void action(String action) {
+            runOnUiThread(() -> performAction(action));
+        }
         @JavascriptInterface public void tile(int id, String encoded, int stages) {
             thread.execute(() -> {
                 String answer = "", error = "";
@@ -72,6 +87,16 @@ public final class MainActivity extends Activity {
             });
         }
     }
+    private void performAction(String action) {
+        if ("minimize".equals(action)) moveTaskToBack(true);
+        else if ("exit".equals(action)) finishAndRemoveTask();
+    }
+    private void handleBack() {
+        view.evaluateJavascript("(() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); return !!d; })()", result -> {
+            if (!"true".equals(result)) performAction(getPreferences(MODE_PRIVATE).getString("closeBehavior", "exit"));
+        });
+    }
+    @Override public void onBackPressed() { handleBack(); }
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == 1 && chooser != null) {

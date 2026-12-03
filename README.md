@@ -1,0 +1,41 @@
+# ArmTool
+
+面向设备调试和具身智能团队的离线机械臂运动学工作台。Windows、Ubuntu 和 Android 共用模型、求解器和三维视口。
+
+[在线工作台](https://qianyuan1437.github.io/ArmTool/) · [下载安装包](https://github.com/QianYuan1437/ArmTool/releases/latest)
+
+## 使用
+
+1. 从 Panda、xMate SR3 或自定义模型开始。拖动关节滑条检查 FK。三维视图支持旋转、平移和缩放，可用「适配视图」重新取景。
+2. 在「目标位姿 · IK」输入世界坐标位置（mm）及固定轴 Roll、Pitch、Yaw（度，旋转矩阵 Rz Ry Rx）。求解后检查位置与姿态残差。未收敛时保留原位姿。
+3. 每个模型初始有两个示例路径点。删除示例或记录当前关节，按顺序生成关节空间轨迹。每段停止后再进入下一段，时长控制适用于所有关节。仿真支持暂停、拖动时间轴、三维 TCP 路径和 CSV 导出，CSV 采用米、弧度、秒和行主序旋转矩阵。
+
+## 模型输入
+
+标准 DH 每行六列，依次为 a（米）、α（度）、d（米）、θ 偏置（度）、关节角下限和上限（度）。应用按 Rz(θ+q) Tz(d) Tx(a) Rx(α) 构造旋转关节，支持 1–32 个自由度。
+
+URDF 支持 revolute、prismatic、continuous 和 fixed。分支树可选择根至叶端的求解链。continuous 在当前界面使用 ±π 的单圈范围。移动关节从米换算成界面上的 mm。耦合 mimic、浮动关节和闭环会给出错误。几何支持 box、sphere、cylinder、STL、OBJ、DAE 和 glTF。随 URDF 一次多选所需资源。重名且路径不可区分的网格或缺失文件会显示名称并叠加运动链。可视几何不参与碰撞计算。
+
+## 计算后端
+
+| 后端 | 执行范围 | 使用条件 |
+| --- | --- | --- |
+| CPU | Float64 FK、Jacobian、七种经典 IK 和轨迹采样 | 所有平台。移动关节使用 Jacobian 类逆解 |
+| GPU | WebGL2 浮点着色器批量计算串联变换，用于 IK 候选评分与轨迹 FK | 支持浮点渲染目标的驱动。高性能和节能偏好由系统映射到适配器；运行后显示驱动返回的设备名 |
+| 骁龙 NPU | ONNX Runtime QNN HTP，以 64 个样本为一批，在 HTP 上计算串联齐次矩阵积 | Android arm64、可加载的 Qualcomm HTP/FastRPC 驱动及 FP16 算子支持。SDK 或 SoC 名称本身不作为可用性证明 |
+
+CPU 负责组装各关节的局部变换、控制算法和最终 IK 精修。加速后端每批抽查首尾样本与 CPU FK 的偏差。HTP 图禁用 CPU EP 回退，运行失败时界面提供错误信息，可手动切换后端。耗时包括数据准备、调度、精修或回读，高延迟的小任务可能在 CPU 上更快。实际机型支持和加速比需要用同一模型、路径、系统版本和驱动测量。
+
+## 构建与分支
+
+需要 Node.js 22（22.12+）及 npm。开发运行 `npm ci`、`npm run dev`，测试运行 `npm test`。生产资源用 `npm run build` 生成。Electron 打包前须有 dist；Android 工程同样读取 dist，使用 JDK 17 和 Gradle Wrapper。
+
+工作流对 develop、main 和 PR 运行数值回归、网页构建和三端打包。develop 用于集成，main 用于稳定发布，后续功能通过 feature 分支和 PR 合入。main 自动部署 GitHub Pages。发布时同步 package.json、锁文件和 Android 版本（versionCode 递增），再从稳定提交创建 vX.Y.Z 标签。Actions 生成 Windows x64 NSIS、Ubuntu 24.04 x64 DEB、Android arm64 签名 APK 和 SHA256SUMS.txt。Android 正式签名由 ARM_SIGN_KEY 和 ARM_SIGN_PASSWORD 仓库 Secrets 提供。
+
+NPU 图的生成与参考验算脚本在 tools/build_qnn_graph.py（onnx 1.17、NumPy）。APK 内置已生成的图。QNN 库来自 Maven 的 ONNX Runtime Android QNN 1.22.0 及其锁定的 Qualcomm QNN Runtime 2.33.0 依赖。
+
+## 来源与适用范围
+
+运动学与机器人模型来自 [IK-Show](https://github.com/QianYuan1437/IK-Show)，轨迹曲线来自 [RC-Show](https://github.com/QianYuan1437/RC-Show)。交互参考 [VideoRotator](https://github.com/QianYuan1437/VideoRotator)，Android HTP 加载和 DSP 搜索路径参考 [local-dream](https://github.com/xororz/local-dream)。来源版本与模型许可见 NOTICE.md。
+
+本版仿真覆盖几何运动学和关节空间插值。轨迹结果尚不包含动力学、碰撞、速度/力矩安全检查或实机控制指令。

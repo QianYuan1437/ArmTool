@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    />
+    <meta name="theme-color" content="#26364b" />
+    <link rel="icon" href="./icon.png" />
+    <title>ArmTool · 机械臂仿真工作台</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./icon.png" width="36" height="36" alt="" />ArmTool
+      </div>
+      <span class="subtitle">运动学工作台</span>
+      <label class="backend"
+        >计算后端
+        <select id="backend">
+          <option value="cpu">CPU · 双精度</option>
+          <option value="high-performance">GPU · 高性能偏好</option>
+          <option value="low-power">GPU · 节能偏好</option>
+          <option value="htp">骁龙 NPU · QNN HTP</option>
+        </select></label
+      >
+    </header>
+    <main>
+      <aside>
+        <section>
+          <h2>机械臂模型</h2>
+          <select id="model" aria-label="机械臂模型">
+            <option value="panda">Franka Emika Panda</option>
+            <option value="sr3">ROKAE xMate SR3</option>
+          </select>
+          <div class="split">
+            <button id="dhOpen">输入 DH 参数</button
+            ><button id="urdfOpen">导入 URDF</button>
+          </div>
+          <input id="files" type="file" multiple hidden />
+          <label id="tipLabel" hidden>末端连杆<select id="tip"></select></label>
+        </section>
+        <section class="inspector">
+          <div class="tabs">
+            <button id="jointTab" aria-pressed="true">关节调节 · FK</button
+            ><button id="ikTab" aria-pressed="false">目标位姿 · IK</button>
+          </div>
+          <div id="jointPane">
+            <div class="sectionline">
+              <h2>关节位置</h2>
+              <button class="quiet" id="home">回到初始位</button>
+            </div>
+            <div id="joints"></div>
+          </div>
+          <div id="ikPane" hidden>
+            <div class="sectionline">
+              <h2>目标位姿</h2>
+              <button class="quiet" id="copyPose">读取当前位姿</button>
+            </div>
+            <div class="fields" id="target"></div>
+            <label>逆解算法<select id="solver"></select></label
+            ><button class="primary wide" id="solve">求解目标位姿</button
+            ><output id="ikResult"></output>
+          </div>
+        </section>
+      </aside>
+      <div class="work">
+        <section class="viewport">
+          <div class="viewHead">
+            <div>
+              <small>三维工作空间</small>
+              <h1 id="robotName">Franka Emika Panda</h1>
+            </div>
+            <button id="fit">适配视图</button>
+          </div>
+          <div id="scene" aria-label="机械臂三维视图"></div>
+          <div class="viewFoot">
+            <span id="dof"></span><span>坐标系 Z ↑</span>
+          </div>
+        </section>
+        <section class="telemetry">
+          <h2>末端位置 <small>mm</small></h2>
+          <div id="xyz"></div>
+        </section>
+        <section class="trajectory">
+          <div class="sectionline">
+            <h2>轨迹仿真</h2>
+            <button class="quiet" id="addPoint">＋ 记录当前关节</button>
+          </div>
+          <div class="points" id="points"></div>
+          <div class="transport">
+            <label
+              >插值曲线<select id="profile">
+                <option value="quintic">五次多项式</option>
+                <option value="trapezoid">梯形速度</option>
+                <option value="doubleS">双 S 曲线</option>
+              </select></label
+            ><label
+              >每段时长 / s<input
+                id="duration"
+                type="number"
+                value="2"
+                min=".1"
+                max="60"
+                step=".1" /></label
+            ><button id="play" class="primary">▶ 仿真</button
+            ><button id="csv">导出 CSV</button>
+          </div>
+          <div class="timeline">
+            <input
+              id="scrub"
+              type="range"
+              min="0"
+              max="1"
+              step=".001"
+              value="0"
+              aria-label="轨迹时间"
+              disabled
+            /><output id="time">0.00 s</output>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer role="status" id="status">正在加载机械臂模型…</footer>
+    <dialog id="dhDialog">
+      <form method="dialog">
+        <h2>标准 DH 参数</h2>
+        <p>
+          每行一个旋转关节，依次输入 a (m)、α (°)、d (m)、θ 偏置 (°)、下限
+          (°)、上限 (°)。
+        </p>
+        <textarea
+          id="dhText"
+          rows="8"
+          spellcheck="false"
+          aria-label="DH 参数"
+        ></textarea>
+        <div class="dialogActions">
+          <button value="cancel">取消</button
+          ><button type="button" class="primary" id="applyDH">载入模型</button>
+        </div>
+        <output id="dhError"></output>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

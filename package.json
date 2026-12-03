@@ -1,0 +1,48 @@
+{
+  "name": "armtool",
+  "version": "0.1.0",
+  "description": "Robot kinematics and trajectory workbench",
+  "author": "QianYuan1437 <QianYuan1437@users.noreply.github.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "test": "vitest run",
+    "package": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.12",
+    "jsdom": "^26.1.0",
+    "playwright-core": "^1.65.2",
+    "vite": "^7.3.0",
+    "vitest": "^3.2.4"
+  },
+  "build": {
+    "appId": "io.armtool.studio",
+    "productName": "ArmTool",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "icon": "desktop/icons/icon.ico",
+      "target": "nsis"
+    },
+    "linux": {
+      "icon": "desktop/icons/icon.png",
+      "target": "deb",
+      "category": "Science"
+    },
+    "artifactName": "ArmTool-${version}-${os}-${arch}.${ext}"
+  }
+}

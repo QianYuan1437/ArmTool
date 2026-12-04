@@ -139,7 +139,6 @@ async function updateWindowSize() {
   if (!window.armWindow) return
   try {
     const size = await window.armWindow.size()
-    $('closeBehavior').value = size.closeBehavior
     for (const [name, id] of [
       ['Width', 'windowWidth'],
       ['Height', 'windowHeight'],
@@ -210,18 +209,6 @@ if (window.armWindow) {
 const nativeWindow = window.armWindow || window.ArmNative
 if (nativeWindow) {
   $('closeCard').hidden = false
-  if (window.ArmNative) {
-    $('closeLabel').textContent = '按系统返回键时'
-    $('closeBehavior').value = ArmNative.getCloseBehavior()
-  }
-  $('closeBehavior').onchange = async () => {
-    try {
-      await nativeWindow.setCloseBehavior($('closeBehavior').value)
-    } catch (error) {
-      status(error.message, true)
-      await updateWindowSize()
-    }
-  }
   $('minimizeNow').onclick = () => nativeWindow.action('minimize')
   $('exitNow').onclick = () => nativeWindow.action('exit')
 }
@@ -411,8 +398,15 @@ function buildJoints() {
     range.type = 'range'
     num.type = 'number'
     num.id = 'j' + i
+    const factor = coordFactor(i)
+    const digits = Math.max(
+      8,
+      ...[kin.lower[i], kin.upper[i]].map(
+        (limit) => (limit * factor).toFixed(3).length,
+      ),
+    )
+    num.style.setProperty('--joint-digits', digits + 'ch')
     for (const el of [range, num]) {
-      const factor = coordFactor(i)
       el.min = kin.lower[i] * factor
       el.max = kin.upper[i] * factor
       el.step = 'any'

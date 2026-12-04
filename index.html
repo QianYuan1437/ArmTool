@@ -246,34 +246,17 @@
             <section id="windowCard" class="settingsCard" hidden>
               <h3>窗口尺寸</h3>
               <form id="windowForm">
-                <div class="windowFields">
-                  <label
-                    >宽度<input
-                      type="number"
-                      id="windowWidth"
-                      required
-                      step="1"
-                  /></label>
-                  <label
-                    >高度<input
-                      type="number"
-                      id="windowHeight"
-                      required
-                      step="1"
-                  /></label>
-                </div>
-                <button type="submit">应用并记住尺寸</button>
+                <label
+                  >宽度<input type="number" id="windowWidth" required step="1"
+                /></label>
+                <label
+                  >高度<input type="number" id="windowHeight" required step="1"
+                /></label>
+                <button type="submit" title="应用并记住尺寸">应用</button>
               </form>
             </section>
             <section id="closeCard" class="settingsCard" hidden>
               <h3>应用行为</h3>
-              <label
-                ><span id="closeLabel">关闭窗口时</span>
-                <select id="closeBehavior">
-                  <option value="exit">退出软件</option>
-                  <option value="minimize">最小化</option>
-                </select>
-              </label>
               <div class="closeActions">
                 <button id="minimizeNow">立即最小化</button>
                 <button id="exitNow">退出软件</button>

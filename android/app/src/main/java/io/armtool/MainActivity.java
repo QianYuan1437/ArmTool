@@ -102,13 +102,6 @@ public final class MainActivity extends Activity {
                 }
             });
         }
-        @JavascriptInterface public String getCloseBehavior() {
-            return getPreferences(MODE_PRIVATE).getString("closeBehavior", "exit");
-        }
-        @JavascriptInterface public void setCloseBehavior(String mode) {
-            if ("exit".equals(mode) || "minimize".equals(mode))
-                getPreferences(MODE_PRIVATE).edit().putString("closeBehavior", mode).apply();
-        }
         @JavascriptInterface public void action(String action) {
             runOnUiThread(() -> performAction(action));
         }

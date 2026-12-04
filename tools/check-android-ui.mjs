@@ -1,3 +1,4 @@
+import { checkJointInput } from './check-joint-input.mjs'
 // Run against the debug APK on a local emulator: node tools/check-android-ui.mjs emulator-5572
 import assert from 'node:assert/strict'
 import { _android } from 'playwright-core'
@@ -65,6 +66,7 @@ try {
     )
   }
   await page.click('#jointTab')
+  await checkJointInput(page)
   await checkDock()
   assert((await page.locator('.viewport').boundingBox()).y < 1)
   await page.click('#dhOpen')

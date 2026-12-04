@@ -145,14 +145,16 @@ button:disabled {
 .primary:hover {
   background: color-mix(in srgb, var(--blue) 90%, var(--ink));
 }
-.wide,
-select {
+.wide {
   width: 100%;
 }
 .wide {
   margin-top: 14px;
 }
 select {
+  width: fit-content;
+  max-width: 100%;
+  field-sizing: content;
   padding: 6px 8px;
 }
 aside section > select {
@@ -203,13 +205,13 @@ aside section > select {
 }
 .joint {
   display: grid;
-  grid-template-columns: 1fr 75px auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 5px 6px;
   margin-bottom: 12px;
 }
 .joint input[type='number'] {
-  width: 75px;
+  width: calc(var(--joint-digits, 8ch) + 3em);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -217,6 +219,7 @@ aside section > select {
   grid-column: 1/-1;
 }
 .joint label {
+  overflow-wrap: anywhere;
   font-weight: 650;
 }
 .joint small {
@@ -543,8 +546,15 @@ textarea:focus-visible {
 #ikPane > label,
 .targetModes label:not(.switch),
 .settingsCard > label:not(.switch) {
-  display: block;
-  margin: 10px 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 8px 0;
+}
+#ikPane label > select,
+.settingsCard label > select {
+  margin: 0;
 }
 .targetModes {
   margin-bottom: 14px;
@@ -568,7 +578,7 @@ textarea:focus-visible {
 }
 .settingsGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 12px;
 }
 .settingsCard {

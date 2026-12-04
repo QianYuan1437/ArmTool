@@ -1,3 +1,4 @@
+import { checkJointInput } from './check-joint-input.mjs'
 // Exercise the actual packaged Electron protocol, assets and renderer on both desktop runners.
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -32,6 +33,30 @@ try {
     { timeout: 60000 },
   )
   assert.equal(await page.locator('#scene canvas').count(), 1)
+  await checkJointInput(page)
+  const bundle = await app.evaluate(({ app }) => {
+    const fs = process.getBuiltinModule('fs'),
+      path = process.getBuiltinModule('path')
+    return {
+      hasThree: fs.existsSync(
+        path.join(app.getAppPath(), 'node_modules', 'three'),
+      ),
+      license: fs.readFileSync(
+        path.join(app.getAppPath(), 'dist/licenses/three.txt'),
+        'utf8',
+      ),
+      locales:
+        process.platform === 'win32'
+          ? fs
+              .readdirSync(path.join(path.dirname(process.execPath), 'locales'))
+              .sort()
+          : null,
+    }
+  })
+  assert.equal(bundle.hasThree, false)
+  assert.match(bundle.license, /three.js authors/)
+  if (bundle.locales)
+    assert.deepEqual(bundle.locales, ['en-US.pak', 'zh-CN.pak'])
   await page.selectOption('#model', 'sr3')
   await page.waitForFunction(() =>
     document.querySelector('#dof').textContent.includes('6'),
@@ -105,11 +130,19 @@ try {
       window.armWindow.size().then((v) => v.width === w && v.height === h),
     [width, height],
   )
-  await page.selectOption('#closeBehavior', 'minimize')
-  await page.waitForFunction(() =>
-    window.armWindow.size().then((v) => v.closeBehavior === 'minimize'),
+  assert.equal(await page.locator('#closeCard select').count(), 0)
+  const fields = await Promise.all(
+    ['#windowWidth', '#windowHeight', '#windowForm button'].map((id) =>
+      page.locator(id).boundingBox(),
+    ),
   )
-  await page.click('#winClose')
+  assert(
+    fields.every(
+      (box) =>
+        Math.abs(box.y + box.height - fields[0].y - fields[0].height) < 2,
+    ),
+  )
+  await page.click('#minimizeNow')
   if (process.platform === 'win32') {
     assert(
       await app.evaluate(({ BrowserWindow }) =>
@@ -192,9 +225,6 @@ try {
   const { width, height } = await page.evaluate(() => window.armWindow.size())
   assert.deepEqual({ width, height }, expectedSize)
   await page.click('#openSettings')
-  await page.waitForFunction(
-    () => document.querySelector('#closeBehavior').value === 'minimize',
-  )
   const closed = reopened.waitForEvent('close')
   await page.click('#exitNow')
   await closed

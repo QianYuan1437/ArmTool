@@ -42,7 +42,7 @@ app.whenReady().then(() => {
   try {
     saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}
   } catch {}
-  let closeBehavior = saved.closeBehavior === 'minimize' ? 'minimize' : 'exit'
+  const closeBehavior = saved.closeBehavior === 'minimize' ? 'minimize' : 'exit'
   let quitting = false
   app.on('before-quit', () => {
     quitting = true
@@ -86,7 +86,6 @@ app.whenReady().then(() => {
     return {
       width,
       height,
-      closeBehavior,
       maximized: window.isMaximized(),
       minWidth: Math.min(area.width, 400),
       minHeight: Math.min(area.height, 420),
@@ -138,12 +137,6 @@ app.whenReady().then(() => {
     })
     remember()
     return sizes()
-  })
-  ipcMain.handle('window:close-behavior', (event, mode) => {
-    if (!trusted(event) || !['exit', 'minimize'].includes(mode))
-      throw Error('无效的关闭设置')
-    closeBehavior = mode
-    remember()
   })
   ipcMain.on('window:action', (event, action) => {
     if (!trusted(event)) return

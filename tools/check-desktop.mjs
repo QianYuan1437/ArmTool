@@ -225,10 +225,24 @@ try {
   const { width, height } = await page.evaluate(() => window.armWindow.size())
   assert.deepEqual({ width, height }, expectedSize)
   await page.click('#openSettings')
-  const closed = reopened.waitForEvent('close')
-  await page.click('#exitNow')
-  await closed
+  const processExit = new Promise((resolve) =>
+    reopened.process().once('exit', resolve),
+  )
+  const closed = reopened.waitForEvent('close', { timeout: 15000 })
+  await Promise.all([
+    closed,
+    page.click('#exitNow').catch((error) => {
+      // Electron may finish quitting before Chromium acknowledges the click.
+      if (
+        !error.message.includes(
+          'Target page, context or browser has been closed',
+        )
+      )
+        throw error
+    }),
+  ])
   exited = true
+  assert.equal(await processExit, 0)
 } finally {
   if (!exited) await reopened.close()
 }

@@ -51,6 +51,7 @@ export function settings(view, invalidate) {
   }
   const apply = () => {
     const dark = appearance(byId('theme').value, accent, byId('backdrop').value)
+    window.ArmNative?.setDarkNavigation(dark)
     document.querySelector('meta[name=theme-color]').content = dark
       ? '#1b1b24'
       : '#f7f7fb'

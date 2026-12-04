@@ -87,6 +87,7 @@ app.whenReady().then(() => {
       width,
       height,
       closeBehavior,
+      maximized: window.isMaximized(),
       minWidth: Math.min(area.width, 400),
       minHeight: Math.min(area.height, 420),
       maxWidth: area.width,
@@ -154,6 +155,11 @@ app.whenReady().then(() => {
     if (action === 'close') window.close()
     if (action === 'exit') app.quit()
   })
+  for (const name of ['maximize', 'unmaximize']) {
+    window.on(name, () =>
+      window.webContents.send('window:maximized', window.isMaximized()),
+    )
+  }
   window.on('query-session-end', () => {
     quitting = true
   })

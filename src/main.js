@@ -11,6 +11,14 @@ import { inverse, sampleMotion } from './core/motion'
 import { batchFK } from './core/batch'
 import { ArmView } from './ui/view'
 
+const android = Boolean(window.ArmNative)
+document.body.dataset.platform = android
+  ? 'android'
+  : window.armWindow
+    ? 'desktop'
+    : 'web'
+const rail = document.querySelector('.rail')
+rail.setAttribute('aria-orientation', android ? 'horizontal' : 'vertical')
 const $ = (id) => document.getElementById(id),
   rad = Math.PI / 180
 const names = { panda: 'Franka Emika Panda', sr3: 'ROKAE xMate SR3' }
@@ -114,9 +122,12 @@ for (const [key, btn] of Object.entries(tabs)) {
   btn.onkeydown = (e) => {
     const keys = Object.keys(tabs),
       i = keys.indexOf(key),
-      dest = { ArrowUp: (i + 2) % 3, ArrowDown: (i + 1) % 3, Home: 0, End: 2 }[
-        e.key
-      ]
+      dest = {
+        [android ? 'ArrowLeft' : 'ArrowUp']: (i + 2) % 3,
+        [android ? 'ArrowRight' : 'ArrowDown']: (i + 1) % 3,
+        Home: 0,
+        End: 2,
+      }[e.key]
     if (dest !== undefined) {
       e.preventDefault()
       tab(keys[dest])
@@ -143,6 +154,39 @@ async function updateWindowSize() {
   }
 }
 if (window.armWindow) {
+  const desktopTabs = Object.entries(tabs)
+  desktopTabs.forEach(([key, button], i) => {
+    button.title = button.textContent.trim() + ' (Ctrl+' + (i + 1) + ')'
+    button.setAttribute('aria-keyshortcuts', 'Control+' + (i + 1))
+  })
+  document.addEventListener('keydown', (event) => {
+    if (
+      busy ||
+      event.isComposing ||
+      !event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.metaKey ||
+      !/^[123]$/.test(event.key) ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    const [key, button] = desktopTabs[Number(event.key) - 1]
+    event.preventDefault()
+    tab(key)
+    button.focus()
+  })
+  function showMaximized(maximized) {
+    const button = $('winMax')
+    button.textContent = maximized ? '❐' : '□'
+    button.title = maximized ? '还原窗口' : '最大化'
+    button.setAttribute('aria-label', button.title)
+  }
+  window.armWindow.onMaximized(showMaximized)
+  window.armWindow
+    .size()
+    .then((size) => showMaximized(size.maximized))
+    .catch((error) => status(error.message, true))
   document.querySelector('.windowGrip').hidden = false
   document.querySelector('.windowControls').hidden = false
   $('winMin').onclick = () => window.armWindow.action('minimize')

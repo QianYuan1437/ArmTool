@@ -39,6 +39,8 @@ Function ShowArmToolTasks
   ${NSD_CreateCheckbox} 0 32u 100% 14u "$(StartText)"
   Pop $startBox
   ${NSD_SetState} $startBox $startChoice
+  GetFunctionAddress $0 SaveArmToolTasks
+  nsDialogs::OnBack $0
   nsDialogs::Show
 FunctionEnd
 

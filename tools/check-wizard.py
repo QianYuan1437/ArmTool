@@ -1,4 +1,6 @@
 """Drive the actual NSIS wizard on an isolated Windows Actions runner."""
+import argparse
+import json
 import ctypes as C
 from ctypes import wintypes as W
 import os
@@ -48,13 +50,20 @@ def folder(csidl):
     return Path(buf.value)
 
 
-installer, = Path('release').glob('*.exe')
-destination = Path(tempfile.mkdtemp(prefix='wizard-',dir=os.environ['RUNNER_TEMP'])) / 'ArmTool'
+parser = argparse.ArgumentParser()
+parser.add_argument('--preview', action='store_true', help='Check the wizard up to the last step before installation.')
+preview = parser.parse_args().preview
+version = json.loads(Path('package.json').read_text(encoding='utf-8'))['version']
+installer = Path('release') / f'ArmTool-{version}-win-x64.exe'
+destination = Path(tempfile.mkdtemp(prefix='wizard-',dir=os.environ.get('RUNNER_TEMP'))) / 'ArmTool'
 desktop = folder(0x10) / 'ArmTool.lnk'
 start = folder(0x02) / 'ArmTool.lnk'
-assert not desktop.exists() and not start.exists()
+if not preview:
+    assert not desktop.exists() and not start.exists()
 process = subprocess.Popen([str(installer.resolve()), '/currentuser'])
 visited = set()
+went_back = False
+returned_to_directory = False
 last_page = None
 deadline = time.monotonic() + 150
 while process.poll() is None and time.monotonic() < deadline:
@@ -72,14 +81,33 @@ while process.poll() is None and time.monotonic() < deadline:
             text = C.create_unicode_buffer(str(destination))
             user.SendMessageW(entry,0x000C,0,C.addressof(text))
             visited.add('directory')
+            if went_back:
+                returned_to_directory = True
         shortcuts = {caption(h):h for h in controls if class_name(h)=='Button'}
         if 'Desktop shortcut' in shortcuts or '桌面快捷方式' in shortcuts:
+            if went_back:
+                if not returned_to_directory:
+                    continue
+                desktop_box = shortcuts.get('Desktop shortcut') or shortcuts['桌面快捷方式']
+                start_box = shortcuts.get('Start menu shortcut') or shortcuts['开始菜单快捷方式']
+                assert user.SendMessageW(desktop_box,0x00F0,0,0) == 1
+                assert user.SendMessageW(start_box,0x00F0,0,0) == 0
+                if preview:
+                    process.terminate()
+                    process.wait(timeout=10)
+                    print('Verified directory, back navigation and retained shortcuts.')
+                    raise SystemExit(0)
             for title, h in shortcuts.items():
                 if title in ('Desktop shortcut','桌面快捷方式'):
                     user.SendMessageW(h,0x00F1,1,0)
                 if title in ('Start menu shortcut','开始菜单快捷方式'):
                     user.SendMessageW(h,0x00F1,0,0)
             visited.add('shortcuts')
+            if not went_back:
+                back = next(h for h in controls if user.GetDlgCtrlID(h)==3)
+                user.PostMessageW(dialog,0x0111,3,back)
+                went_back = True
+                break
         if (destination/'ArmTool.exe').exists():
             for label,h in shortcuts.items():
                 if 'ArmTool' in label:
@@ -88,6 +116,9 @@ while process.poll() is None and time.monotonic() < deadline:
         if page != last_page:
             print("Wizard:",page,flush=True)
             last_page = page
+        if preview and ('install' in caption(advance).casefold() or '安装' in caption(advance)):
+            process.terminate()
+            raise RuntimeError('Stopped at install confirmation before expected shortcut checks')
         # Deliver the same BN_CLICKED command as the Next/Install button. A
         # hosted runner does not reliably activate an nsDialogs child window.
         user.PostMessageW(dialog,0x0111,1,advance)

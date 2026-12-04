@@ -36,7 +36,32 @@ try {
   await page.waitForFunction(() =>
     document.querySelector('#dof').textContent.includes('6'),
   )
+  await page.keyboard.press('Control+2')
+  assert.equal(
+    await page.locator('#ikTab').getAttribute('aria-selected'),
+    'true',
+  )
+  await page.keyboard.press('Control+1')
+  assert.equal(
+    await page.locator('#jointTab').getAttribute('aria-selected'),
+    'true',
+  )
+  if (process.platform === 'win32') {
+    await page.click('#winMax')
+    await page.waitForFunction(
+      () => document.querySelector('#winMax').title === '还原窗口',
+    )
+    await page.click('#winMax')
+    await page.waitForFunction(
+      () => document.querySelector('#winMax').title === '最大化',
+    )
+  }
   await page.click('#dhOpen')
+  await page.keyboard.press('Control+3')
+  assert.equal(
+    await page.locator('#jointTab').getAttribute('aria-selected'),
+    'true',
+  )
   await page.click('#applyDH')
   await page.waitForFunction(() =>
     document.querySelector('#dof').textContent.includes('3'),

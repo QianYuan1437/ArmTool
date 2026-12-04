@@ -186,7 +186,7 @@ main.studio {
 .studio .timeline {
   gap: 12px;
 }
-body:has(.studio) {
+body.workbench {
   --shell-gap: 12px;
   --rail-width: 76px;
   height: 100dvh;
@@ -290,7 +290,7 @@ body:has(.studio) {
   }
 }
 @media (min-width: 781px) and (max-width: 1119px) {
-  body:has(.studio) {
+  body.workbench {
     --rail-width: 68px;
     --shell-gap: 8px;
   }
@@ -313,7 +313,7 @@ body:has(.studio) {
   }
 }
 @media (max-width: 780px) {
-  body:has(.studio) {
+  body.workbench {
     --rail-width: 54px;
     --shell-gap: 6px;
   }
@@ -391,4 +391,85 @@ body:has(.studio) {
     padding: 4px 8px;
     font-size: 12px;
   }
+}
+
+/* The WebView excludes the system navigation bar and the soft keyboard. */
+body[data-platform='android'] {
+  --dock-height: 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--dock-height);
+  gap: 0;
+  padding: 0;
+}
+body[data-platform='android'] .workspaceScroll {
+  grid-row: 1;
+  padding: 0 8px 8px;
+}
+body[data-platform='android'] .railShell {
+  grid-row: 2;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+body[data-platform='android'] .rail {
+  height: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 0;
+  border-radius: 0;
+  gap: 4px;
+  padding: 3px 8px;
+}
+body[data-platform='android'] .rail button {
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+  background: transparent;
+}
+body[data-platform='android'] .rail b {
+  line-height: 24px;
+  width: 58px;
+  border-radius: 14px;
+}
+body[data-platform='android'] .rail [aria-selected='true'] b {
+  background: var(--tint);
+}
+body[data-platform='android'] .rail [aria-selected='true'] span {
+  font-weight: 700;
+}
+@media (max-width: 780px) {
+  body[data-platform='android'] .studio .viewport {
+    grid-row: 1;
+  }
+  body[data-platform='android'] .studio .parameters > section:first-child {
+    grid-row: 2;
+  }
+}
+@media (max-height: 480px) {
+  body[data-platform='android'] {
+    --dock-height: 48px;
+  }
+  body[data-platform='android'] .rail button {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 4px;
+  }
+  body[data-platform='android'] .rail b {
+    width: 42px;
+  }
+}
+@media (min-width: 1120px) {
+  body[data-platform='android'] .studio :is(.parameters, .work, .logCard) {
+    max-height: calc(100dvh - var(--dock-height) - 8px);
+  }
+}
+body[data-platform='desktop'] .railShell {
+  app-region: drag;
+}
+body[data-platform='desktop'] .railShell :is(button, nav, .windowControls, a) {
+  app-region: no-drag;
+}
+#winClose:hover {
+  color: white;
+  background: #bb343d;
 }

@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.util.Base64;
 import android.webkit.*;
 import java.io.*;
@@ -18,6 +23,9 @@ public final class MainActivity extends Activity {
     private String export;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        WindowManager.LayoutParams layout = getWindow().getAttributes();
+        layout.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        getWindow().setAttributes(layout);
         kernel = new HtpKernel(this);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -55,11 +63,45 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(view);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            android.widget.FrameLayout content = new android.widget.FrameLayout(this);
+            content.addView(view);
+            content.setOnApplyWindowInsetsListener((host, insets) -> {
+                android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.ime());
+                android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                host.setPadding(Math.max(edges.left, cutout == null ? 0 : cutout.getSafeInsetLeft()), 0,
+                    Math.max(edges.right, cutout == null ? 0 : cutout.getSafeInsetRight()),
+                    Math.max(edges.bottom, cutout == null ? 0 : cutout.getSafeInsetBottom()));
+                return WindowInsets.CONSUMED;
+            });
+            setContentView(content);
+            WindowInsetsController bars = getWindow().getInsetsController();
+            bars.hide(WindowInsets.Type.statusBars());
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            setContentView(view);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
         view.loadUrl("https://armtool.invalid/");
     }
 
     public final class Bridge {
+        @JavascriptInterface public void setDarkNavigation(boolean dark) {
+            runOnUiThread(() -> {
+                getWindow().setNavigationBarColor(dark ? 0xff22222c : 0xffffffff);
+                View decor = getWindow().getDecorView();
+                if (Build.VERSION.SDK_INT >= 30) {
+                    int light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
+                } else {
+                    int flags = decor.getSystemUiVisibility();
+                    decor.setSystemUiVisibility(dark ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                        : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                }
+            });
+        }
         @JavascriptInterface public String getCloseBehavior() {
             return getPreferences(MODE_PRIVATE).getString("closeBehavior", "exit");
         }

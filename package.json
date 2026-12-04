@@ -1,6 +1,6 @@
 {
   "name": "armtool",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Robot kinematics and trajectory workbench",
   "author": "QianYuan1437 <QianYuan1437@users.noreply.github.com>",
   "license": "MIT",

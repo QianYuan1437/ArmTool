@@ -108,9 +108,13 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '{tag_name}' > site-dist/latest.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with: {path: site-dist}
+        with:
+          path: site-dist
+          name: github-pages-${{ github.run_attempt }}
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, android]

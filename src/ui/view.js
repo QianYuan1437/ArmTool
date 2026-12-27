@@ -112,11 +112,9 @@ export class ArmView {
   constructor(el) {
     this.el = el
     this.scene = new T.Scene()
-    this.tintColor = new T.Color()
-    this.scene.background = new T.Color(0xe8eff3)
     this.camera = new T.PerspectiveCamera(34, 1, 0.001, 200)
     this.camera.up.set(0, 0, 1)
-    this.renderer = new T.WebGLRenderer({ antialias: true, alpha: false })
+    this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     el.prepend(this.renderer.domElement)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
@@ -126,12 +124,56 @@ export class ArmView {
     const key = new T.DirectionalLight(0xfffaf0, 2.7)
     key.position.set(2, -3, 4)
     this.scene.add(key)
-    this.grid = new T.GridHelper(4, 40, 0x91a8b5, 0xc0cfd7)
-    this.grid.material.transparent = true
-    this.grid.material.opacity = 0.58
-    this.grid.rotation.x = Math.PI / 2
+    // Fade the 100 mm reference grid near the horizon. Derivatives keep lines
+    // about one screen pixel wide regardless of zoom or viewing angle.
+    this.grid = new T.Mesh(
+      new T.PlaneGeometry(12, 12),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        uniforms: { strength: { value: 0.4 } },
+        vertexShader: `
+        varying vec2 ground;
+        void main(){
+          ground=position.xy;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+        fragmentShader: `
+        varying vec2 ground;
+        uniform float strength;
+        void main(){
+          vec2 uv=ground*10.;
+          vec2 delta=max(fwidth(uv),vec2(0.00001));
+          vec2 dist=abs(fract(uv-0.5)-0.5)/delta;
+          float grid=1.-smoothstep(0.,1.,min(dist.x,dist.y));
+          float fade=(1.-smoothstep(0.7,2.5,length(ground)))
+            *(1.-smoothstep(0.15,0.6,max(delta.x,delta.y)));
+          gl_FragColor=vec4(0.45,0.56,0.69,strength*grid*fade);
+        }`,
+      }),
+    )
     this.grid.position.z = -0.003
     this.scene.add(this.grid, new T.AxesHelper(0.17))
+    const surface = document.createElement('canvas')
+    surface.width = surface.height = 128
+    const ctx = surface.getContext('2d')
+    const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    fade.addColorStop(0, '#16264075')
+    fade.addColorStop(0.55, '#16264023')
+    fade.addColorStop(1, '#16264000')
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, 128, 128)
+    this.contact = new T.Mesh(
+      new T.PlaneGeometry(0.46, 0.4),
+      new T.MeshBasicMaterial({
+        map: new T.CanvasTexture(surface),
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    this.contact.position.z = -0.001
+    this.scene.add(this.contact)
     this.tcp = new T.AxesHelper(0.1)
     this.scene.add(this.tcp)
     this.path = new T.Line(
@@ -235,6 +277,7 @@ export class ArmView {
       this.scene.remove(this.group)
       dispose(this.group)
     }
+    this.contact.visible = !!dir
     this.group = group
     this.nodes = nodes
     this.scene.add(group)
@@ -258,20 +301,25 @@ export class ArmView {
     this.fit(frames)
     return missing
   }
-  fit(f) {
+  fit(f, angle = 'iso') {
     const box = new T.Box3().setFromObject(this.group)
     for (const p of [...f.jointPos, f.ee.p]) box.expandByPoint(v(p))
     const center = box.getCenter(new T.Vector3())
     const span = Math.max(0.12, box.getSize(new T.Vector3()).length())
     this.target.scale.setScalar(span * 0.018)
     this.controls.target.copy(center)
-    this.camera.position
-      .copy(center)
-      .add(
-        new T.Vector3(1.1, -1.55, 0.9).multiplyScalar(
-          (span * 0.86) / Math.min(1, this.camera.aspect),
-        ),
-      )
+    const directions = {
+      iso: [1, -1.72, 0.88],
+      front: [0, -1, 0],
+      side: [1, 0, 0],
+      top: [0, -0.0001, 1],
+    }
+    const direction = new T.Vector3(...directions[angle]).normalize()
+    const narrow = this.el.clientWidth < 480
+    const distance =
+      ((angle === 'iso' && !narrow ? 1.58 : 1.86) * span) /
+      Math.min(1, this.camera.aspect)
+    this.camera.position.copy(center).addScaledVector(direction, distance)
     this.camera.near = span / 1000
     this.camera.far = span * 120
     this.camera.updateProjectionMatrix()
@@ -317,6 +365,7 @@ export class ArmView {
     this.render()
   }
   setPath(poses) {
+    this.path.visible = this.showTrail && poses.length > 1
     this.path.geometry.dispose()
     this.path.geometry = new T.BufferGeometry().setFromPoints(
       poses.map((p) => v(p.p)),

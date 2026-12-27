@@ -122,7 +122,9 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#target0').inputValue(), before)
   await page.click('#openSettings')
-  await page.selectOption('#theme', 'dark')
+  await page.click('[data-mode=dark]')
+  await page.click('[data-accent=teal]')
+  await page.getByText('紧凑', { exact: true }).click()
   await page.uncheck('#showGrid')
   await page.waitForFunction(
     () => Number(document.querySelector('#windowWidth').value) > 0,
@@ -176,6 +178,11 @@ try {
   )
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
   assert.equal(await page.locator('#showGrid').isChecked(), false)
+  assert.equal(await page.getAttribute('html', 'data-density'), 'compact')
+  assert.equal(
+    await page.getAttribute('[data-accent=teal]', 'aria-pressed'),
+    'true',
+  )
   const layout = await page.evaluate(() => {
     const scroll = document.querySelector('.workspaceScroll')
     const rail = document.querySelector('.rail').getBoundingClientRect()
@@ -183,9 +190,14 @@ try {
     scroll.scrollTop = scroll.scrollHeight
     const bottom = scroll.scrollTop + scroll.clientHeight
     return {
-      centered:
-        Math.abs(rail.left + rail.right - button.left - button.right) < 2,
-      scrollable: scroll.scrollTop > 0,
+      aligned:
+        Math.abs(rail.top + rail.bottom - button.top - button.bottom) < 2,
+      panelsFit: ['.parameters', '.work', '.trajectory', '#joints'].every(
+        (selector) => {
+          const panel = document.querySelector(selector)
+          return panel.scrollWidth <= panel.clientWidth + 1
+        },
+      ),
       bottom: Math.abs(scroll.scrollHeight - bottom) <= 1,
       fixed:
         document.querySelector('.rail').getBoundingClientRect().top ===
@@ -202,27 +214,28 @@ try {
   await page.click('#ikTab')
   await page.selectOption('#targetMode', 'manual')
   await page.fill('#target0', '99999')
-  await page.click('#targetPlay')
+  await page.click('#play')
   await page.waitForFunction(() =>
     document
       .querySelector('#logList li.warning')
       ?.textContent.includes('未收敛'),
   )
+  await page.click('#toggleLog')
   await page.selectOption('#logFilter', 'warning')
   assert.match(await page.locator('#logList').innerText(), /未收敛/)
   await page.click('#copyPose')
   const z = Number(await page.locator('#target2').inputValue())
   await page.fill('#target2', String(z - 12))
-  await page.click('#targetPlay')
+  await page.click('#play')
   await page.waitForFunction(
     () => Number(document.querySelector('#scrub').value) > 0.05,
   )
-  await page.click('#targetPlay')
+  await page.click('#play')
   const progress = await page.locator('#scrub').inputValue()
   await page.waitForTimeout(120)
   assert.equal(await page.locator('#scrub').inputValue(), progress)
   await page.selectOption('#targetPath', 'iterations')
-  await page.click('#targetPlay')
+  await page.click('#play')
   await page.waitForFunction(
     () => Number(document.querySelector('#scrub').value) > 0.1,
   )

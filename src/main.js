@@ -1,8 +1,8 @@
 import { version } from '../package.json'
-import './ui/style.css'
+import { addIcons, icon } from './ui/icons'
 import './ui/workspace.css'
 import { activity } from './ui/activity'
-import { settings } from './ui/settings'
+import { applySavedAppearance, settings } from './ui/settings'
 import { styleSelects } from './ui/selects'
 import { Matrix4, Euler } from 'three'
 import { Kinematics } from './core/kinematics'
@@ -13,16 +13,17 @@ import { waypointHistory } from './core/waypoints'
 import { batchFK } from './core/batch'
 import { ArmView } from './ui/view'
 
+applySavedAppearance()
+addIcons()
 const android = Boolean(window.ArmNative)
 document.body.dataset.platform = android
   ? 'android'
   : window.armWindow
     ? 'desktop'
     : 'web'
-const rail = document.querySelector('.rail')
-rail.setAttribute('aria-orientation', android ? 'horizontal' : 'vertical')
 const $ = (id) => document.getElementById(id),
   rad = Math.PI / 180
+$('play').prepend(icon('pause'))
 const names = { panda: 'Franka Emika Panda', sr3: 'ROKAE xMate SR3' }
 let kin,
   q,
@@ -46,6 +47,15 @@ function status(text, warning = false, group = '') {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => ($('notice').hidden = true), 4800)
 }
+$('toggleLog').onclick = () => {
+  const panel = $('logPanel')
+  panel.hidden = !panel.hidden
+  $('toggleLog').setAttribute('aria-expanded', !panel.hidden)
+  if (!panel.hidden) {
+    $('logList').scrollTop = $('logList').scrollHeight
+    panel.scrollIntoView({ block: 'nearest' })
+  }
+}
 const drafts = new Map()
 let workspace = 'fk'
 let page = 'fk',
@@ -63,8 +73,8 @@ function cancelLive() {
 function stop() {
   cancelAnimationFrame(playing)
   playing = 0
-  $('play').textContent = '播放'
-  $('targetPlay').textContent = '播放目标轨迹'
+  $('play').lastElementChild.textContent = '播放'
+  $('play').classList.remove('playing')
 }
 function invalidate() {
   stop()
@@ -122,7 +132,11 @@ function tab(next) {
     button.setAttribute('aria-selected', String(key === next))
     button.tabIndex = key === next ? 0 : -1
   }
-  $('points').hidden = $('pointActions').hidden = page !== 'fk'
+  $('replay').hidden = page !== 'ik'
+  $('points').hidden =
+    $('pointActions').hidden =
+    $('pointCount').hidden =
+      page !== 'fk'
   $('profile').parentElement.hidden =
     page === 'ik' && $('targetPath').value === 'iterations'
   $('durationLabel').textContent =
@@ -138,8 +152,8 @@ for (const [key, btn] of Object.entries(tabs)) {
     const keys = Object.keys(tabs),
       i = keys.indexOf(key),
       dest = {
-        [android ? 'ArrowLeft' : 'ArrowUp']: (i + 2) % 3,
-        [android ? 'ArrowRight' : 'ArrowDown']: (i + 1) % 3,
+        ArrowLeft: (i + 2) % 3,
+        ArrowRight: (i + 1) % 3,
         Home: 0,
         End: 2,
       }[e.key]
@@ -154,6 +168,27 @@ async function updateWindowSize() {
   if (!window.armWindow) return
   try {
     const size = await window.armWindow.size()
+    const presets = $('windowPresets')
+    presets.replaceChildren()
+    for (const [w, h] of [
+      [960, 640],
+      [1080, 720],
+      [1280, 800],
+      [1440, 900],
+    ]) {
+      if (w > size.maxWidth || h > size.maxHeight) continue
+      const btn = document.createElement('button')
+      btn.textContent = w + ' × ' + h
+      btn.type = 'button'
+      btn.setAttribute('aria-pressed', size.width === w && size.height === h)
+      btn.onclick = () => {
+        $('windowWidth').value = w
+        $('windowHeight').value = h
+        $('windowForm').requestSubmit()
+      }
+      presets.append(btn)
+    }
+    presets.hidden = !presets.childElementCount
     for (const [name, id] of [
       ['Width', 'windowWidth'],
       ['Height', 'windowHeight'],
@@ -209,7 +244,7 @@ if (window.armWindow) {
       showPinned(size.pinned)
     })
     .catch((error) => status(error.message, true))
-  $('caption').hidden = false
+  document.querySelector('.windowControls').hidden = false
   function showPinned(pinned) {
     $('winPin').setAttribute('aria-pressed', pinned)
     $('winPin').title = pinned ? '取消置顶' : '窗口置顶'
@@ -296,7 +331,12 @@ for (const [i, label] of [
   $('target').append(el)
   inputs.push(input)
 }
-for (const s of SOLVERS) $('solver').add(new Option(s.label, s.id))
+for (const s of SOLVERS) {
+  const short = { LM: 'LM · 莱文贝格–马夸特', NR: 'NR · 牛顿伪逆法' }
+  const option = new Option(short[s.id] || s.label, s.id)
+  option.title = s.label
+  $('solver').add(option)
+}
 $('solver').value = 'LM'
 function poseToFields({ p, R }) {
   const m = new Matrix4().set(
@@ -436,7 +476,12 @@ function draw() {
   for (let i = 0; i < q.length; i++) {
     const row = $('joints').children[i],
       value = fixed(q[i] * coordFactor(i), 3)
-    row.querySelector('[type=range]').value = value
+    const slider = row.querySelector('[type=range]')
+    slider.value = value
+    slider.style.setProperty(
+      '--played',
+      (100 * (q[i] - kin.lower[i])) / (kin.upper[i] - kin.lower[i]) + '%',
+    )
     row.querySelector('[type=number]').value = value
   }
 }
@@ -453,7 +498,8 @@ function buildJoints() {
     const row = document.createElement('div')
     row.className = 'joint'
     const label = document.createElement('label')
-    label.textContent = name
+    label.textContent = modelId === 'custom' ? name : '关节 ' + (i + 1)
+    label.title = name
     label.htmlFor = 'j' + i
     const unit = document.createElement('small')
     unit.textContent = kin.spec.joint_types?.[i] === 'prismatic' ? 'mm' : '°'
@@ -494,7 +540,22 @@ function buildJoints() {
           unit.textContent,
       ),
     )
-    row.append(label, num, unit, range)
+    const adjust = document.createElement('div')
+    adjust.className = 'adjust'
+    for (const step of [-1, 1]) {
+      const btn = document.createElement('button')
+      btn.append(icon(step > 0 ? 'plus' : 'minus'))
+      btn.title =
+        name + (step > 0 ? ' 增加' : ' 减少') + ' 1' + unit.textContent
+      btn.setAttribute('aria-label', btn.title)
+      btn.onclick = () => {
+        num.value = q[i] * factor + step
+        num.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      adjust.append(btn)
+      if (step < 0) adjust.append(num, unit)
+    }
+    row.append(label, adjust, range)
     $('joints').append(row)
   })
 }
@@ -531,6 +592,7 @@ function drawPoints() {
   $('redoPoint').disabled = !path.canRedo
   $('clearPoints').disabled = !points.length
   $('addPoint').disabled = points.length >= 32
+  $('pointCount').textContent = points.length + ' / 32'
   $('points').dataset.empty =
     points.length === 0 ? '记录至少两个路径点以生成轨迹' : ''
   $('points').replaceChildren()
@@ -646,6 +708,11 @@ $('home').onclick = () => {
   draw()
   status('关节已复位')
 }
+for (const button of document.querySelectorAll('[data-camera]')) {
+  button.disabled = !view
+  button.onclick = () => view.fit(kin.frames(q), button.dataset.camera)
+}
+$('fit').disabled = $('gridShortcut').disabled = !view
 $('fit').onclick = () => {
   if (view) {
     view.fit(kin.frames(q))
@@ -871,7 +938,8 @@ function togglePlayback() {
     const last = track.samples.length - 1
     const resume = Math.round(f * last) === last ? 0 : f
     const start = performance.now() - resume * total * 1000
-    $('play').textContent = $('targetPlay').textContent = '暂停'
+    $('play').lastElementChild.textContent = '暂停'
+    $('play').classList.add('playing')
     status('播放' + $('trackName').textContent)
     const tick = (now) => {
       const fraction = Math.max(0, Math.min(1, (now - start) / (total * 1000)))
@@ -888,7 +956,7 @@ function togglePlayback() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && playing) stop()
 })
-$('play').onclick = $('targetPlay').onclick = togglePlayback
+$('play').onclick = togglePlayback
 $('csv').onclick = () =>
   task(async () => {
     if (!(await compute())) return
@@ -925,6 +993,8 @@ $('csv').onclick = () =>
   })
 $('settingsPane').addEventListener('change', (e) => {
   const el = e.target
+  if (el.type === 'radio')
+    status('设置 · ' + el.parentElement.textContent.trim())
   if (el.tagName === 'SELECT' || el.type === 'checkbox')
     status(
       '设置 · ' +
@@ -939,11 +1009,15 @@ $('settingsPane').addEventListener('change', (e) => {
           : el.selectedOptions[0].textContent),
     )
 })
-settings(view, () => {
-  cancelLive()
-  forgetSolution()
-  invalidate()
-})
+settings(
+  view,
+  () => {
+    cancelLive()
+    forgetSolution()
+    invalidate()
+  },
+  status,
+)
 styleSelects()
 $('siteNav').hidden = !/\/studio\/(index\.html)?$/.test(location.pathname)
 task(() => preset('panda'))

@@ -12,10 +12,10 @@
     <title>ArmTool · 机械臂仿真工作台</title>
   </head>
   <body class="workbench">
-    <div id="caption" hidden>
-      <img src="./icon.png" width="20" height="20" alt="" draggable="false" />
-      <strong>ArmTool</strong><span>机械臂仿真工作台</span>
-      <div class="windowControls" role="group" aria-label="窗口控制">
+    <div id="caption">
+      <img src="./icon.png" width="27" height="27" alt="" draggable="false" />
+      <strong>ArmTool</strong>
+      <div class="windowControls" hidden role="group" aria-label="窗口控制">
         <button
           id="winPin"
           aria-label="窗口置顶"
@@ -42,7 +42,7 @@
         class="rail"
         role="tablist"
         aria-label="工作台"
-        aria-orientation="vertical"
+        aria-orientation="horizontal"
       >
         <button
           id="jointTab"
@@ -50,7 +50,7 @@
           aria-selected="true"
           aria-controls="jointPane"
         >
-          <b>FK</b><span>正运动学</span>
+          <span data-icon="arm"></span>正运动学 <b>FK</b>
         </button>
         <button
           id="ikTab"
@@ -58,7 +58,7 @@
           aria-selected="false"
           aria-controls="ikPane"
         >
-          <b>IK</b><span>逆运动学</span>
+          <span data-icon="target"></span>逆运动学 <b>IK</b>
         </button>
         <button
           id="openSettings"
@@ -66,7 +66,7 @@
           aria-selected="false"
           aria-controls="settingsPane"
         >
-          <b aria-hidden="true">⚙</b><span>设置</span>
+          <span data-icon="settings"></span>设置
         </button>
       </nav>
       <a class="projectLink" id="siteNav" href="../" hidden>项目介绍</a>
@@ -75,14 +75,14 @@
       <main class="studio" data-page="fk">
         <aside class="parameters">
           <section>
-            <h2>机械臂模型</h2>
+            <h2 data-icon="box">机械臂模型</h2>
             <select id="model" aria-label="机械臂模型">
               <option value="panda">Franka Emika Panda</option>
               <option value="sr3">ROKAE xMate SR3</option>
             </select>
             <div class="split">
-              <button id="dhOpen">输入 DH 参数</button
-              ><button id="urdfOpen">导入 URDF</button>
+              <button id="dhOpen" data-icon="table">DH 参数</button
+              ><button id="urdfOpen" data-icon="upload">导入 URDF</button>
             </div>
             <input id="files" type="file" multiple hidden />
             <label id="tipLabel" hidden
@@ -92,14 +92,14 @@
           <section class="inspector">
             <div role="tabpanel" aria-labelledby="jointTab" id="jointPane">
               <div class="sectionline">
-                <h2>关节位置</h2>
-                <button class="quiet" id="home">复位</button>
+                <h2 data-icon="sliders">关节位置</h2>
+                <button class="quiet" id="home" data-icon="reset">复位</button>
               </div>
               <div id="joints"></div>
             </div>
             <div role="tabpanel" aria-labelledby="ikTab" id="ikPane" hidden>
               <div class="sectionline">
-                <h2>目标位姿</h2>
+                <h2 data-icon="target">目标位姿</h2>
                 <button class="quiet" id="copyPose">取当前位姿</button>
               </div>
               <div class="targetModes">
@@ -123,13 +123,6 @@
                   >
                 </div>
               </div>
-              <label
-                >播放内容<select id="targetPath">
-                  <option value="motion">到目标的关节轨迹</option>
-                  <option value="iterations">求解迭代过程</option>
-                </select></label
-              >
-              <button id="targetPlay" class="wide">播放目标轨迹</button>
               <div class="fields" id="target"></div>
               <label
                 >求解初值<select id="seedMode">
@@ -139,8 +132,10 @@
                 </select></label
               >
               <label>逆解算法<select id="solver"></select></label
-              ><button class="primary wide" id="solve">求解</button
-              ><output id="ikResult"></output>
+              ><button class="primary wide" id="solve" data-icon="target">
+                求解逆运动学
+              </button>
+              <output id="ikResult" aria-live="polite"></output>
             </div>
           </section>
         </aside>
@@ -149,8 +144,25 @@
             <div class="viewHead">
               <div>
                 <h1 id="robotName">Franka Emika Panda</h1>
+                <div class="modelInfo">
+                  <span id="dof"></span><span id="deviceName"></span>
+                </div>
               </div>
-              <button id="fit">适配视图</button>
+              <div class="viewTools">
+                <button
+                  id="gridShortcut"
+                  data-icon="grid"
+                  title="地面网格"
+                  aria-label="地面网格"
+                  aria-pressed="true"
+                ></button>
+                <button
+                  id="fit"
+                  data-icon="fit"
+                  title="适配视图"
+                  aria-label="适配视图"
+                ></button>
+              </div>
             </div>
             <div id="scene" aria-label="机械臂三维视图"></div>
             <canvas
@@ -162,8 +174,20 @@
               aria-label="视角球，拖动或用方向键旋转视角"
               title="拖动旋转视角 · 双击适配"
             ></canvas>
-            <div class="viewFoot">
-              <span id="dof"></span>
+            <div
+              class="viewTools cameraTools"
+              role="group"
+              aria-label="相机视角"
+            >
+              <button
+                data-camera="iso"
+                data-icon="box"
+                title="立体视图"
+                aria-label="立体视图"
+              ></button>
+              <button data-camera="front">正视</button>
+              <button data-camera="side">侧视</button>
+              <button data-camera="top">俯视</button>
             </div>
           </section>
           <section class="telemetry">
@@ -172,21 +196,53 @@
           </section>
           <section class="trajectory">
             <div class="sectionline">
-              <h2 id="trackName">路径点轨迹</h2>
+              <div class="trackTitle" data-icon="route">
+                <h2 id="trackName">路径点轨迹</h2>
+                <span id="pointCount"></span>
+              </div>
               <div id="pointActions">
-                <button class="quiet" id="undoPoint" disabled>撤销</button>
-                <button class="quiet" id="redoPoint" disabled>重做</button>
-                <button class="quiet" id="clearPoints">清空</button>
+                <button
+                  class="quiet"
+                  id="undoPoint"
+                  data-icon="undo"
+                  aria-label="撤销"
+                  title="撤销"
+                  disabled
+                ></button>
+                <button
+                  class="quiet"
+                  id="redoPoint"
+                  data-icon="redo"
+                  aria-label="重做"
+                  title="重做"
+                  disabled
+                ></button>
+                <button
+                  class="quiet"
+                  id="clearPoints"
+                  data-icon="trash"
+                  aria-label="清空"
+                  title="清空"
+                ></button>
                 <button
                   class="quiet"
                   id="addPoint"
+                  data-icon="plus"
                   title="记录当前关节位置，最多 32 个点"
                 >
-                  ＋ 路径点
+                  记录路径点
                 </button>
               </div>
             </div>
             <div class="points" id="points"></div>
+            <div class="replay" id="replay" hidden>
+              <label
+                >播放内容<select id="targetPath">
+                  <option value="motion">到目标的关节轨迹</option>
+                  <option value="iterations">求解迭代过程</option>
+                </select></label
+              >
+            </div>
             <div class="transport">
               <label
                 >插值曲线<select id="profile">
@@ -203,8 +259,14 @@
                   min=".1"
                   max="60"
                   step=".1" /></label
-              ><button id="play" class="primary">▶ 仿真</button
-              ><button id="csv">导出 CSV</button>
+              ><button
+                id="play"
+                class="primary"
+                title="播放或暂停轨迹"
+                data-icon="play"
+              >
+                <span>播放</span></button
+              ><button id="csv" data-icon="download">导出 CSV</button>
             </div>
             <div class="timeline">
               <input
@@ -227,103 +289,189 @@
           aria-labelledby="openSettings"
           hidden
         >
-          <h2>设置</h2>
+          <div class="settingsHeading">
+            <h2>设置</h2>
+            <button id="resetLook" class="quiet" data-icon="reset">
+              恢复默认外观
+            </button>
+          </div>
           <div class="settingsGrid">
-            <section class="settingsCard">
-              <h3>外观</h3>
-              <label
-                >主题<select id="theme">
-                  <option value="system">跟随系统</option>
-                  <option value="light">浅色</option>
-                  <option value="dark">深色</option>
-                </select></label
-              >
-              <fieldset>
-                <legend>主题色</legend>
-                <div id="palette"></div>
-              </fieldset>
-            </section>
-            <section class="settingsCard">
-              <h3>工作空间</h3>
-              <label
-                >背景<select id="backdrop">
-                  <option value="tinted">主题色调</option>
-                  <option value="neutral">中性灰</option>
-                </select></label
-              >
-              <label class="switch"
-                ><input id="showGrid" type="checkbox" checked />地面网格</label
-              >
-              <label class="switch"
-                ><input id="showTrail" type="checkbox" checked />TCP 轨迹</label
-              >
-              <label class="switch"
-                ><input id="showLog" type="checkbox" checked />操作日志</label
-              >
-            </section>
-            <section class="settingsCard">
-              <h3>计算</h3>
-              <label
-                >后端<select id="backend">
-                  <option value="cpu">CPU · 双精度</option>
-                  <option value="high-performance">GPU · 高性能偏好</option>
-                  <option value="low-power">GPU · 节能偏好</option>
-                  <option value="htp">骁龙 NPU · QNN HTP</option>
-                </select></label
-              >
-            </section>
-            <section id="aboutCard" class="settingsCard">
-              <h3>ArmTool <span id="version"></span></h3>
-              <div class="closeActions">
-                <button id="checkUpdate" hidden>检查更新</button>
-                <button id="releases">下载与更新日志 ↗</button>
-              </div>
-              <output id="updateResult" aria-live="polite"></output>
-            </section>
-            <section id="windowCard" class="settingsCard" hidden>
-              <h3>窗口尺寸</h3>
-              <form id="windowForm">
-                <label
-                  >宽度<input type="number" id="windowWidth" required step="1"
+            <div class="settingColumn">
+              <section class="settingsCard appearance">
+                <h3 data-icon="palette">外观</h3>
+                <fieldset>
+                  <legend>主题模式</legend>
+                  <div class="themeOptions" id="theme">
+                    <label data-mode="light"
+                      ><input type="radio" name="theme" value="light" /><span
+                        class="mini"
+                        ><i data-icon="arm"></i></span
+                      ><span data-icon="sun">浅色</span></label
+                    >
+                    <label data-mode="dark"
+                      ><input type="radio" name="theme" value="dark" /><span
+                        class="mini"
+                        ><i data-icon="arm"></i></span
+                      ><span data-icon="moon">深色</span></label
+                    >
+                    <label data-mode="system"
+                      ><input
+                        type="radio"
+                        name="theme"
+                        value="system"
+                        checked
+                      /><span class="mini"><i data-icon="arm"></i></span
+                      ><span data-icon="monitor">跟随系统</span></label
+                    >
+                  </div>
+                </fieldset>
+                <fieldset class="accentField">
+                  <legend>主题色 <span id="accentName"></span></legend>
+                  <div id="palette"></div>
+                </fieldset>
+                <div class="settingRow">
+                  <span>界面密度</span>
+                  <div class="segments" role="group" aria-label="界面密度">
+                    <label
+                      ><input
+                        type="radio"
+                        name="density"
+                        value="normal"
+                        checked
+                      />舒适</label
+                    >
+                    <label
+                      ><input
+                        type="radio"
+                        name="density"
+                        value="compact"
+                      />紧凑</label
+                    >
+                  </div>
+                </div>
+              </section>
+              <section class="settingsCard">
+                <h3 data-icon="layers">工作空间</h3>
+                <div class="settingRow">
+                  <span>视图背景</span>
+                  <div class="segments" role="group" aria-label="视图背景">
+                    <label
+                      ><input
+                        type="radio"
+                        name="backdrop"
+                        value="tinted"
+                        checked
+                      />主题色调</label
+                    >
+                    <label
+                      ><input
+                        type="radio"
+                        name="backdrop"
+                        value="neutral"
+                      />中性灰</label
+                    >
+                  </div>
+                </div>
+                <label class="settingRow switch"
+                  >地面网格<input id="showGrid" type="checkbox" checked
                 /></label>
-                <label
-                  >高度<input type="number" id="windowHeight" required step="1"
+                <label class="settingRow switch"
+                  >TCP 轨迹<input id="showTrail" type="checkbox" checked
                 /></label>
-                <button type="submit" title="应用并记住尺寸">应用</button>
-              </form>
-            </section>
-            <section id="closeCard" class="settingsCard" hidden>
-              <h3>应用行为</h3>
-              <div class="closeActions">
-                <button id="minimizeNow">立即最小化</button>
-                <button id="exitNow">退出软件</button>
-              </div>
-            </section>
+                <label class="settingRow switch"
+                  >操作日志<input id="showLog" type="checkbox" checked
+                /></label>
+              </section>
+            </div>
+            <div class="settingColumn">
+              <section class="settingsCard">
+                <h3 data-icon="chip">计算</h3>
+                <label class="settingRow"
+                  >计算后端<select id="backend" aria-describedby="backendHint">
+                    <option value="cpu">CPU · 双精度</option>
+                    <option value="high-performance">GPU · 高性能偏好</option>
+                    <option value="low-power">GPU · 节能偏好</option>
+                    <option value="htp">骁龙 NPU · QNN HTP</option>
+                  </select></label
+                >
+                <p id="backendHint"></p>
+              </section>
+              <section id="windowCard" class="settingsCard" hidden>
+                <h3 data-icon="monitor">窗口尺寸 <small>px</small></h3>
+                <div id="windowPresets" aria-label="常用窗口尺寸"></div>
+                <form id="windowForm">
+                  <label
+                    >宽度<input
+                      type="number"
+                      id="windowWidth"
+                      required
+                      step="1"
+                  /></label>
+                  <label
+                    >高度<input
+                      type="number"
+                      id="windowHeight"
+                      required
+                      step="1"
+                  /></label>
+                  <button type="submit" title="应用并记住尺寸">应用</button>
+                </form>
+              </section>
+              <section id="closeCard" class="settingsCard" hidden>
+                <h3 data-icon="power">应用操作</h3>
+                <div class="closeActions">
+                  <button id="minimizeNow" data-icon="minus">最小化</button>
+                  <button id="exitNow" data-icon="exit">退出软件</button>
+                </div>
+              </section>
+              <section id="aboutCard" class="settingsCard">
+                <h3>
+                  <img src="./icon.png" width="24" height="24" alt="" />ArmTool
+                  <span id="version"></span>
+                </h3>
+                <div class="closeActions">
+                  <button id="checkUpdate" data-icon="refresh" hidden>
+                    检查更新
+                  </button>
+                  <button id="releases" data-icon="external">
+                    下载与更新日志
+                  </button>
+                </div>
+                <output id="updateResult" aria-live="polite"></output>
+              </section>
+            </div>
           </div>
         </section>
-        <section class="logCard" aria-labelledby="logTitle">
-          <div class="sectionline">
-            <h2 id="logTitle">操作日志</h2>
-            <button id="clearLog" class="quiet">清空</button>
+        <section class="logCard" aria-label="操作日志">
+          <button id="toggleLog" aria-controls="logPanel" aria-expanded="false">
+            <span data-icon="terminal">操作日志</span><span id="summary"></span
+            ><span data-icon="expand"></span>
+          </button>
+          <div id="logPanel" hidden>
+            <div class="sectionline">
+              <select id="logFilter" aria-label="日志筛选">
+                <option value="all">全部记录</option>
+                <option value="warning">仅警告</option>
+              </select>
+              <button id="clearLog" class="quiet" data-icon="trash">
+                清空日志
+              </button>
+            </div>
+            <ol
+              id="logList"
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+            ></ol>
+            <p id="logEmpty" hidden>暂无记录</p>
           </div>
-          <select id="logFilter" aria-label="日志筛选">
-            <option value="all">全部记录</option>
-            <option value="warning">仅警告</option>
-          </select>
-          <ol
-            id="logList"
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions"
-          ></ol>
-          <p id="logEmpty" hidden>暂无记录</p>
         </section>
       </main>
     </div>
     <output id="notice" role="alert" hidden></output>
     <dialog id="dhDialog" aria-label="标准 DH 参数">
       <form method="dialog">
-        <h2>标准 DH 参数</h2>
+        <h2 data-icon="table">标准 DH 参数</h2>
         <p>
           每行一个旋转关节，依次输入 a (m)、α (°)、d (m)、θ 偏置 (°)、下限
           (°)、上限 (°)。

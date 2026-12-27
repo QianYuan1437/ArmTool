@@ -4,16 +4,16 @@
 :root {
   color-scheme: light;
   font-family: 'Source Sans 3', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
-  --seed: #a47c16;
+  --seed: #235bd6;
   --ink: #282934;
   --muted: #585b69;
   --surface: white;
-  --base: #f7f7fb;
+  --base: #eff2f7;
   --line: #d9d9e1;
-  --control: 14px;
-  --card: 18px;
+  --control: 9px;
+  --card: 14px;
   --item: 10px;
-  --blue: color-mix(in srgb, var(--seed) 76%, #222);
+  --blue: var(--seed);
   --field: color-mix(in srgb, var(--seed) 6%, var(--surface));
   --tint: color-mix(in srgb, var(--seed) 13%, var(--surface));
   color: var(--ink);
@@ -26,7 +26,7 @@
   --surface: #22222c;
   --base: #16161e;
   --line: #40404c;
-  --blue: color-mix(in srgb, var(--seed) 45%, white);
+  --blue: var(--seed);
 }
 body {
   background: color-mix(in srgb, var(--seed) 3%, var(--base));
@@ -57,36 +57,9 @@ header {
   font-weight: 750;
   letter-spacing: -1px;
 }
-.settingsButton {
-  margin-left: auto;
-}
 main {
-  display: grid;
-  grid-template-columns: minmax(255px, 315px) minmax(0, 1fr);
-  max-width: 1740px;
   margin: auto;
-  padding: 20px clamp(12px, 2.4vw, 42px) 12px;
-  gap: 16px;
-}
-aside section,
-.telemetry,
-.trajectory {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--card);
-}
-aside {
-  align-self: start;
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-aside section,
-.trajectory {
-  padding: 20px;
-}
-aside section + section {
-  border-top: 1px solid var(--line);
+  padding: 20px clamp(12px, 2.4vw, 42px);
 }
 h1,
 h2,
@@ -95,85 +68,21 @@ p {
 }
 h2 {
   font-size: 16px;
-  font-weight: 680;
-}
-small,
-label {
-  font-size: 12px;
-}
-small {
-  color: var(--muted);
-  font-weight: 500;
-}
-button,
-select,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-button,
-select,
-input[type='number'],
-textarea {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--control);
-}
-button,
-select {
-  min-height: 36px;
-  font-size: 13px;
 }
 button {
+  font: inherit;
+  font-size: 13px;
+  border-radius: 8px;
+  color: inherit;
+  min-height: 36px;
   cursor: pointer;
-  padding: 7px 12px;
-  font-weight: 560;
+  padding: 6px 12px;
 }
-button:hover {
-  background: var(--tint);
-}
-button:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
-.primary {
-  background: var(--blue);
-  color: var(--surface);
-  border-color: var(--blue);
-}
-.primary:hover {
-  background: color-mix(in srgb, var(--blue) 90%, var(--ink));
-}
-.wide {
-  width: 100%;
-}
-.wide {
-  margin-top: 14px;
-}
-select {
-  width: fit-content;
-  max-width: 100%;
-  field-sizing: content;
-  padding: 6px 8px;
-}
-aside section > select {
-  margin: 13px 0 8px;
-}
-.split,
 .tabs,
-.sectionline,
-.transport,
-.timeline,
-.points,
-.dialogActions {
+.sectionline {
   display: flex;
-  align-items: center;
   gap: 8px;
-}
-.split button,
-.tabs button {
-  flex: 1;
+  align-items: center;
 }
 .tabs {
   background: var(--field);
@@ -181,499 +90,20 @@ aside section > select {
   padding: 3px;
 }
 .tabs button {
-  background: transparent;
   border: 0;
+  background: transparent;
+}
+.tabs button:hover {
+  background: var(--tint);
 }
 .tabs [aria-pressed='true'] {
+  color: var(--blue);
   background: var(--surface);
   box-shadow: 0 1px 4px #21324829;
-  color: var(--blue);
 }
 .sectionline {
   justify-content: space-between;
   margin-bottom: 12px;
-}
-.inspector .sectionline {
-  margin-top: 15px;
-}
-.quiet {
-  background: transparent;
-  color: var(--blue);
-  border: 0;
-  font-size: 12px;
-  padding: 4px;
-}
-.joint {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 5px 6px;
-  margin-bottom: 12px;
-}
-.joint input[type='number'] {
-  width: calc(var(--joint-digits, 8ch) + 3em);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.joint input[type='range'] {
-  grid-column: 1/-1;
-}
-.joint label {
-  overflow-wrap: anywhere;
-  font-weight: 650;
-}
-.joint small {
-  min-width: 16px;
-}
-input[type='number'] {
-  padding: 5px 7px;
-  width: 100%;
-  min-height: 30px;
-}
-input[type='range'] {
-  accent-color: var(--blue);
-  width: 100%;
-  margin: 2px 0;
-  cursor: pointer;
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px 7px;
-  margin-bottom: 16px;
-}
-.fields input,
-label select {
-  margin-top: 4px;
-}
-.backend select {
-  margin: 0;
-}
-.work {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  align-content: start;
-}
-.viewport {
-  position: relative;
-  border: 1px solid var(--line);
-  border-radius: var(--card);
-  overflow: hidden;
-  background: var(--field);
-}
-.viewHead,
-.viewFoot {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 1;
-}
-.viewHead {
-  top: 16px;
-  align-items: flex-start;
-}
-.viewHead button {
-  pointer-events: auto;
-  background: var(--surface);
-}
-.viewHead small {
-  font-size: 12px;
-}
-.viewHead h1 {
-  font-size: clamp(20px, 2vw, 31px);
-  letter-spacing: -0.8px;
-  line-height: 1.23;
-  margin-top: 4px;
-}
-.viewFoot {
-  bottom: 12px;
-  font-size: 12px;
-  color: #435971;
-}
-.viewFoot span {
-  background: #f1f5f8dc;
-  border-radius: var(--item);
-  padding: 3px 7px;
-}
-#scene {
-  height: clamp(350px, 51vh, 660px);
-  touch-action: none;
-}
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.telemetry {
-  display: flex;
-  align-items: center;
-  padding: 14px 20px;
-  gap: 18px;
-}
-.telemetry h2 {
-  font-size: 14px;
-}
-.telemetry small {
-  margin-left: 3px;
-}
-#xyz {
-  display: flex;
-  justify-content: space-around;
-  flex: 1;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-#xyz b {
-  font-weight: 500;
-}
-#xyz i {
-  font-style: normal;
-  margin-right: 5px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.trajectory {
-  padding: 14px 20px;
-}
-.points {
-  overflow-x: auto;
-  padding: 2px 0 10px;
-}
-.point {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  background: var(--field);
-  border-radius: var(--item);
-}
-.point button {
-  border: none;
-  background: transparent;
-  color: var(--blue);
-  font-size: 12px;
-  min-height: 30px;
-}
-.point button + button {
-  padding: 2px 7px;
-}
-.transport {
-  align-items: end;
-  flex-wrap: wrap;
-}
-.transport label {
-  width: 140px;
-}
-.transport label + label {
-  width: 90px;
-}
-.transport input {
-  height: 36px;
-  margin-top: 4px;
-}
-.timeline {
-  margin-top: 12px;
-}
-.timeline output {
-  min-width: 65px;
-  text-align: right;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-footer {
-  max-width: 1740px;
-  margin: auto;
-  padding: 0 clamp(16px, 2.7vw, 48px) 15px;
-  color: var(--muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-footer.error,
-#dhError {
-  color: #a73521;
-}
-dialog {
-  border: 1px solid var(--line);
-  border-radius: var(--card);
-  width: min(520px, 92vw);
-  background: var(--base);
-  padding: 24px;
-  color: var(--ink);
-}
-dialog::backdrop {
-  background: #17253880;
-}
-dialog p {
-  margin: 12px 0;
-  line-height: 1.6;
-  font-size: 14px;
-}
-textarea {
-  width: 100%;
-  padding: 10px;
-  font:
-    14px Consolas,
-    monospace;
-}
-.dialogActions {
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-output {
-  display: block;
-}
-#ikResult,
-#dhError {
-  margin-top: 10px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid #759de2;
-  outline-offset: 2px;
-}
-[hidden] {
-  display: none !important;
-}
-@media (max-width: 780px) {
-  header {
-    height: 56px;
-    padding: 0 12px;
-    gap: 8px;
-  }
-  .subtitle {
-    display: none;
-  }
-  .backend {
-    font-size: 0;
-  }
-  .backend select {
-    font-size: 12px;
-  }
-  main {
-    display: flex;
-    flex-direction: column;
-    padding: 10px;
-    gap: 10px;
-  }
-  aside {
-    width: 100%;
-    display: contents;
-  }
-  aside > section,
-  .inspector {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--card);
-    padding: 14px;
-  }
-  aside > section:first-child {
-    order: 0;
-  }
-  .work {
-    display: contents;
-  }
-  .viewport {
-    order: 1;
-  }
-  #scene {
-    height: 40vh;
-    min-height: 260px;
-  }
-  .telemetry {
-    order: 2;
-    padding: 10px;
-    gap: 6px;
-  }
-  .inspector {
-    order: 3;
-  }
-  .trajectory {
-    order: 4;
-  }
-  .joint {
-    margin-bottom: 12px;
-  }
-  .viewHead {
-    left: 12px;
-    top: 10px;
-  }
-  .viewHead h1 {
-    font-size: 19px;
-  }
-  .transport label {
-    width: 120px;
-  }
-  .telemetry h2 {
-    font-size: 12px;
-  }
-  #xyz {
-    font-size: 14px;
-  }
-  .brand {
-    font-size: 22px;
-  }
-  .trajectory {
-    padding: 14px;
-  }
-}
-
-#scene {
-  position: relative;
-}
-#viewBall {
-  position: absolute;
-  right: 15px;
-  bottom: 15px;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  touch-action: none;
-  cursor: grab;
-}
-#viewBall:active {
-  cursor: grabbing;
-}
-#ikPane > label,
-.targetModes label:not(.switch),
-.settingsCard > label:not(.switch) {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 8px 0;
-}
-#ikPane label > select,
-.settingsCard label > select {
-  margin: 0;
-}
-.targetModes {
-  margin-bottom: 14px;
-}
-.switch {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 10px 0;
-  cursor: pointer;
-}
-.switch input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--blue);
-}
-#settingsDialog {
-  width: min(640px, 94vw);
-  max-height: 90dvh;
-  overflow: auto;
-}
-.settingsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 12px;
-}
-.settingsCard {
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--card);
-}
-.settingsCard h3 {
-  font-size: 15px;
-  margin: 0 0 12px;
-}
-.settingsCard:last-child {
-  grid-column: 1/-1;
-}
-fieldset {
-  border: 0;
-  margin: 12px 0 0;
-  padding: 0;
-}
-legend {
-  font-size: 12px;
-  margin-bottom: 6px;
-}
-#palette {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-#palette button {
-  background: var(--swatch);
-  border: 3px solid var(--surface);
-  border-radius: 50%;
-  width: 30px;
-  height: 30px;
-  min-height: 0;
-  padding: 0;
-}
-#palette [aria-pressed='true'] {
-  outline: 2px solid var(--ink);
-}
-select,
-input[type='number'],
-textarea {
-  background: var(--field);
-}
-@supports (appearance: base-select) {
-  select,
-  ::picker(select) {
-    appearance: base-select;
-  }
-  select {
-    align-items: center;
-  }
-  select::picker-icon {
-    color: var(--muted);
-  }
-  ::picker(select) {
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--line);
-    border-radius: var(--control);
-    padding: 5px;
-    box-shadow: 0 6px 24px #1112;
-    max-height: min(420px, 55vh);
-    margin-block: 3px;
-  }
-  option {
-    padding: 8px 12px;
-    border-radius: var(--item);
-    font: inherit;
-  }
-  option:checked,
-  option:hover,
-  option:focus-visible {
-    background: var(--tint);
-    color: var(--ink);
-  }
-}
-.fallbackPicker {
-  width: min(330px, 90vw);
-  padding: 6px;
-  background: var(--surface);
-  border-radius: var(--control);
-  max-height: 60vh;
-}
-.fallbackPicker button {
-  display: block;
-  width: 100%;
-  border: none;
-  border-radius: var(--item);
-  text-align: start;
-}
-.fallbackPicker [aria-pressed='true'] {
-  background: var(--tint);
 }
 nav.siteNav {
   display: flex;
@@ -701,34 +131,26 @@ nav.siteNav {
   color: var(--blue);
   box-shadow: 0 1px 4px #1112;
 }
-@media (max-width: 780px) {
-  aside > section,
-  .inspector {
-    background: var(--surface);
+
+@media (max-width: 600px) {
+  header {
+    height: 54px;
+    padding: 0 10px;
+    gap: 8px;
   }
-  .viewHead h1 {
-    color: var(--ink);
-  }
-  .transport {
+  .brand {
+    font-size: 20px;
     gap: 6px;
   }
-}
-@media (max-width: 480px) {
-  .settingsGrid {
-    grid-template-columns: 1fr;
+  .brand img {
+    width: 26px;
+    height: 26px;
   }
   header .siteNav a {
-    padding: 6px 8px;
     font-size: 12px;
+    padding: 5px 7px;
   }
-  header {
-    gap: 6px;
-  }
-  .settingsButton {
-    padding: 6px 10px;
-  }
-  #viewBall {
-    width: 54px;
-    height: 54px;
+  .tabs button {
+    padding-inline: 6px;
   }
 }

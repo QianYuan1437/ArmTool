@@ -57,13 +57,11 @@ void main() {
 }`
 export class GpuFK {
   constructor(preference) {
-    const gl = document
-      .createElement('canvas')
-      .getContext('webgl2', {
-        powerPreference: preference,
-        failIfMajorPerformanceCaveat: true,
-        antialias: false,
-      })
+    const gl = document.createElement('canvas').getContext('webgl2', {
+      powerPreference: preference,
+      failIfMajorPerformanceCaveat: true,
+      antialias: false,
+    })
     if (!gl || !gl.getExtension('EXT_color_buffer_float'))
       throw Error('当前驱动未提供 WebGL2 浮点计算')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -141,13 +139,18 @@ function npu(data, depth) {
     const request = requests.get(id)
     if (!request) return
     requests.delete(id)
-    if (error) request.reject(Error(error))
-    else
+    clearTimeout(request.timer)
+    if (error) return request.reject(Error(error))
+    try {
+      const bytes = atob(encoded)
+      if (bytes.length !== BATCH * 16 * Float32Array.BYTES_PER_ELEMENT)
+        throw Error()
       request.resolve(
-        new Float32Array(
-          Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer,
-        ),
+        new Float32Array(Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer),
       )
+    } catch {
+      request.reject(Error('HTP 返回的位姿数据无效，请切换至 CPU 重试'))
+    }
   }
   const bytes = new Uint8Array(data.buffer)
   let encoded = ''
@@ -155,10 +158,15 @@ function npu(data, depth) {
     encoded += String.fromCharCode(...bytes.subarray(i, i + 8192))
   const id = ++requestId
   return new Promise((resolve, reject) => {
-    requests.set(id, { resolve, reject })
+    const timer = setTimeout(() => {
+      requests.delete(id)
+      reject(Error('HTP 计算超时，请切换至 CPU 重试'))
+    }, 30000)
+    requests.set(id, { resolve, reject, timer })
     try {
       ArmNative.tile(id, btoa(encoded), depth)
     } catch (e) {
+      clearTimeout(timer)
       requests.delete(id)
       reject(e)
     }
@@ -169,7 +177,8 @@ export async function batchFK(kin, samples, backend) {
     return { poses: samples.map((q) => kin.fk(q)), device: 'CPU · Float64' }
   let gpu
   if (backend !== 'htp') {
-    if (!adapters.has(backend)) adapters.set(backend, new GpuFK(backend))
+    if (!adapters.has(backend) || adapters.get(backend).gl.isContextLost())
+      adapters.set(backend, new GpuFK(backend))
     gpu = adapters.get(backend)
   }
   const poses = []

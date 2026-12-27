@@ -1,6 +1,6 @@
 {
   "name": "armtool",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Robot kinematics and trajectory workbench",
   "author": "QianYuan1437 <QianYuan1437@users.noreply.github.com>",
   "license": "MIT",
@@ -31,6 +31,7 @@
     "files": [
       "dist/**/*",
       "desktop/main.cjs",
+      "desktop/updates.cjs",
       "desktop/preload.cjs",
       "package.json"
     ],

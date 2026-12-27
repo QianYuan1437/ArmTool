@@ -12,10 +12,32 @@
     <title>ArmTool · 机械臂仿真工作台</title>
   </head>
   <body class="workbench">
-    <div class="railShell">
-      <div class="windowGrip" hidden title="拖动窗口" aria-hidden="true">
-        <img src="./icon.png" width="26" height="26" alt="" draggable="false" />
+    <div id="caption" hidden>
+      <img src="./icon.png" width="20" height="20" alt="" draggable="false" />
+      <strong>ArmTool</strong><span>机械臂仿真工作台</span>
+      <div class="windowControls" role="group" aria-label="窗口控制">
+        <button
+          id="winPin"
+          aria-label="窗口置顶"
+          title="窗口置顶"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 16 16">
+            <path d="M5 2h6M6 2l-1 6-2 2h10l-2-2-1-6M8 10v4" />
+          </svg>
+        </button>
+        <button id="winMin" aria-label="最小化" title="最小化">
+          <svg viewBox="0 0 16 16"><path d="M3 8h10" /></svg>
+        </button>
+        <button id="winMax" aria-label="最大化" title="最大化">
+          <svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z" /></svg>
+        </button>
+        <button id="winClose" aria-label="关闭窗口" title="关闭窗口">
+          <svg viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13" /></svg>
+        </button>
       </div>
+    </div>
+    <div class="railShell">
       <nav
         class="rail"
         role="tablist"
@@ -48,13 +70,6 @@
         </button>
       </nav>
       <a class="projectLink" id="siteNav" href="../" hidden>项目介绍</a>
-      <div class="windowControls" role="group" aria-label="窗口控制" hidden>
-        <button id="winMin" aria-label="最小化" title="最小化">−</button>
-        <button id="winMax" aria-label="最大化或还原" title="最大化或还原">
-          □
-        </button>
-        <button id="winClose" aria-label="关闭窗口" title="关闭窗口">×</button>
-      </div>
     </div>
     <div class="workspaceScroll">
       <main class="studio" data-page="fk">
@@ -158,7 +173,18 @@
           <section class="trajectory">
             <div class="sectionline">
               <h2 id="trackName">路径点轨迹</h2>
-              <button class="quiet" id="addPoint">＋ 路径点</button>
+              <div id="pointActions">
+                <button class="quiet" id="undoPoint" disabled>撤销</button>
+                <button class="quiet" id="redoPoint" disabled>重做</button>
+                <button class="quiet" id="clearPoints">清空</button>
+                <button
+                  class="quiet"
+                  id="addPoint"
+                  title="记录当前关节位置，最多 32 个点"
+                >
+                  ＋ 路径点
+                </button>
+              </div>
             </div>
             <div class="points" id="points"></div>
             <div class="transport">
@@ -231,6 +257,9 @@
               <label class="switch"
                 ><input id="showTrail" type="checkbox" checked />TCP 轨迹</label
               >
+              <label class="switch"
+                ><input id="showLog" type="checkbox" checked />操作日志</label
+              >
             </section>
             <section class="settingsCard">
               <h3>计算</h3>
@@ -242,6 +271,14 @@
                   <option value="htp">骁龙 NPU · QNN HTP</option>
                 </select></label
               >
+            </section>
+            <section id="aboutCard" class="settingsCard">
+              <h3>ArmTool <span id="version"></span></h3>
+              <div class="closeActions">
+                <button id="checkUpdate" hidden>检查更新</button>
+                <button id="releases">下载与更新日志 ↗</button>
+              </div>
+              <output id="updateResult" aria-live="polite"></output>
             </section>
             <section id="windowCard" class="settingsCard" hidden>
               <h3>窗口尺寸</h3>
@@ -283,6 +320,7 @@
         </section>
       </main>
     </div>
+    <output id="notice" role="alert" hidden></output>
     <dialog id="dhDialog" aria-label="标准 DH 参数">
       <form method="dialog">
         <h2>标准 DH 参数</h2>

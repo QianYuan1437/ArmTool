@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('armWindow', {
       callback(maximized),
     )
   },
+  togglePin: () => ipcRenderer.invoke('window:pin'),
+  checkUpdate: () => ipcRenderer.invoke('window:update'),
   size: () => ipcRenderer.invoke('window:size'),
   resize: (width, height) => ipcRenderer.invoke('window:resize', width, height),
   action: (action) => ipcRenderer.send('window:action', action),

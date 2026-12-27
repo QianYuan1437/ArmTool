@@ -42,7 +42,7 @@ CPU 负责组装各关节的局部变换、控制算法和最终 IK 精修。加
 
 需要 Node.js 22（22.12+）及 npm。开发运行 `npm ci`、`npm run dev`，测试运行 `npm test`。生产资源用 `npm run build` 生成。Electron 打包前须有 dist；Android 工程同样读取 dist，使用 JDK 17 和 Gradle Wrapper。
 
-工作流对 develop、main 和 PR 运行数值回归、网页构建和三端打包。develop 用于集成，main 用于稳定发布，后续功能通过 feature 分支和 PR 合入。main 自动部署 GitHub Pages。发布时同步 package.json、锁文件和 Android 版本（versionCode 递增），再从稳定提交创建 vX.Y.Z 标签。Actions 生成 Windows x64 NSIS、Ubuntu 24.04 x64 DEB、Android arm64 签名 APK 和 SHA256SUMS.txt。发布后在 main 的 Actions 运行中重跑 pages 作业，刷新 latest.json 稳定版缓存。Android 正式签名由 ARM_SIGN_KEY 和 ARM_SIGN_PASSWORD 仓库 Secrets 提供。
+工作流对 develop、main 和 PR 运行数值回归、网页构建和三端打包。develop 用于集成，main 用于稳定发布，后续功能通过 feature 分支和 PR 合入。main 自动部署 GitHub Pages。发布时同步 package.json、锁文件和 Android 版本（versionCode 递增），再从稳定提交创建 vX.Y.Z 标签。Actions 生成 Windows x64 NSIS、Ubuntu 24.04 x64 DEB、Android arm64 签名 APK 和 SHA256SUMS.txt。发布后在 main 的 Actions 运行中重跑 pages 作业，刷新 latest.json 稳定版缓存。若原工作流使用固定产物名或产物已过期，可在 main 手动触发一次 Build and release 工作流。Android 正式签名由 ARM_SIGN_KEY 和 ARM_SIGN_PASSWORD 仓库 Secrets 提供。
 
 NPU 图的生成与参考验算脚本在 tools/build_qnn_graph.py（onnx 1.17、NumPy）。APK 内置已生成的图。QNN 库来自 Maven 的 ONNX Runtime Android QNN 1.22.0 及其锁定的 Qualcomm QNN Runtime 2.33.0 依赖。
 

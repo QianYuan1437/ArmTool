@@ -219,24 +219,147 @@ body.workbench {
   min-height: 0;
   overflow-y: auto;
 }
-.windowGrip {
-  width: 100%;
-  min-height: 38px;
-  display: grid;
-  place-items: center;
+body[data-platform='desktop'] {
+  --caption-height: 36px;
+  --top-gap: 4px;
+  grid-template-rows: var(--caption-height) minmax(0, 1fr);
+  padding-top: 0;
+  row-gap: 4px;
+}
+#caption {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 9px;
+  align-items: center;
   app-region: drag;
   user-select: none;
+  font-size: 13px;
+  padding-left: 4px;
+  margin-right: calc(-1 * var(--shell-gap));
+}
+#caption span {
+  font-size: 12px;
+  color: var(--muted);
 }
 .windowControls {
-  margin-top: auto;
-  display: grid;
-  width: 100%;
-  gap: 3px;
+  display: flex;
+  margin-left: auto;
+  height: 100%;
+  app-region: no-drag;
 }
 .windowControls button {
-  min-height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  width: 44px;
   padding: 0;
-  font-size: 18px;
+}
+.windowControls svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  fill: none;
+}
+.windowControls button:hover,
+#winPin[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--blue);
+}
+#winPin[aria-pressed='false'] svg {
+  transform: rotate(40deg);
+}
+#version {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+#updateResult:not(:empty) {
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+#notice {
+  position: fixed;
+  bottom: calc(var(--dock-height, 0px) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, 92vw);
+  width: max-content;
+  padding: 10px 16px;
+  font-size: 13px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 4px 20px #0002;
+  border-radius: var(--control);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 5;
+}
+.trajectory .sectionline {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  gap: 2px 8px;
+}
+#pointActions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+#pointActions button {
+  padding: 4px 6px;
+}
+.point button:hover,
+.quiet:hover:not(:disabled) {
+  background: var(--tint);
+}
+#points:empty::before {
+  content: attr(data-empty);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px 0;
+}
+#points:empty {
+  overflow: visible;
+}
+#robotName {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#fit {
+  flex: none;
+}
+#xyz {
+  flex-wrap: wrap;
+}
+#xyz b {
+  white-space: nowrap;
+}
+.studio .inspector .sectionline {
+  margin-top: 0;
+}
+.studio .joint:last-child {
+  margin-bottom: 0;
+}
+.studio .fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fields input {
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.studio .settingsCard {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  #caption span {
+    display: none;
+  }
 }
 .projectLink {
   padding: 8px 0;
@@ -280,15 +403,24 @@ body.workbench {
   display: none;
 }
 @media (min-width: 1120px) {
+  main.studio.hideLog {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
   .studio .parameters,
   .studio .work,
   .studio .logCard {
-    max-height: calc(100dvh - 2 * var(--shell-gap));
+    max-height: calc(
+      100dvh - var(--shell-gap) - var(--caption-height, 0px) -
+        var(--top-gap, var(--shell-gap))
+    );
     overflow: auto;
     scrollbar-gutter: stable;
   }
   .studio .logCard {
-    height: calc(100dvh - 2 * var(--shell-gap));
+    height: calc(
+      100dvh - var(--shell-gap) - var(--caption-height, 0px) -
+        var(--top-gap, var(--shell-gap))
+    );
     overflow: hidden;
   }
   .studio #logList {
@@ -484,4 +616,14 @@ body[data-platform='desktop'] .railShell :is(button, nav, .windowControls, a) {
 #winClose:hover {
   color: white;
   background: #bb343d;
+}
+
+#targetPlay {
+  margin: 4px 0 12px;
+}
+#ikPane input[type='number'] {
+  appearance: textfield;
+}
+#ikPane input::-webkit-inner-spin-button {
+  appearance: none;
 }

@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import './ui/style.css'
 import './ui/workspace.css'
 import { activity } from './ui/activity'
@@ -8,6 +9,7 @@ import { Kinematics } from './core/kinematics'
 import { SOLVERS } from './core/solvers'
 import { parseDH, demoDH, urdfTree, fromURDF, transform } from './core/models'
 import { inverse, sampleMotion } from './core/motion'
+import { waypointHistory } from './core/waypoints'
 import { batchFK } from './core/batch'
 import { ArmView } from './ui/view'
 
@@ -24,7 +26,9 @@ const $ = (id) => document.getElementById(id),
 const names = { panda: 'Franka Emika Panda', sr3: 'ROKAE xMate SR3' }
 let kin,
   q,
-  points = [],
+  path,
+  custom,
+  activeKey,
   track,
   playing = 0,
   view,
@@ -32,12 +36,18 @@ let kin,
   localFiles = [],
   modelId = 'panda',
   busy = false
-const status = activity(
-  $('logList'),
-  $('logFilter'),
-  $('clearLog'),
-  $('logEmpty'),
-)
+const log = activity($('logList'), $('logFilter'), $('clearLog'), $('logEmpty'))
+let noticeTimer
+function status(text, warning = false, group = '') {
+  log(text, warning, group)
+  if (!warning || $('dhDialog').open) return
+  $('notice').textContent = text
+  $('notice').hidden = false
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => ($('notice').hidden = true), 4800)
+}
+const drafts = new Map()
+let workspace = 'fk'
 let page = 'fk',
   solution = null
 let targetVersion = 0,
@@ -58,12 +68,13 @@ function stop() {
 }
 function invalidate() {
   stop()
+  const hadTrack = !!track
   track = null
   $('scrub').disabled = true
   $('scrub').value = 0
   progress(0, 0)
   $('scrub').setAttribute('aria-valuetext', '未生成轨迹')
-  view?.setPath([])
+  if (hadTrack) view?.setPath([])
 }
 async function task(fn) {
   if (busy) return
@@ -96,7 +107,11 @@ const tabs = { fk: $('jointTab'), ik: $('ikTab'), settings: $('openSettings') }
 function tab(next) {
   if (page === next) return
   cancelLive()
-  invalidate()
+  if (next === 'settings') stop()
+  else {
+    if (workspace !== next) invalidate()
+    workspace = next
+  }
   document.querySelector('.workspaceScroll').scrollTop = 0
   page = next
   document.querySelector('.studio').dataset.page = page
@@ -107,7 +122,7 @@ function tab(next) {
     button.setAttribute('aria-selected', String(key === next))
     button.tabIndex = key === next ? 0 : -1
   }
-  $('points').hidden = $('addPoint').hidden = page !== 'fk'
+  $('points').hidden = $('pointActions').hidden = page !== 'fk'
   $('profile').parentElement.hidden =
     page === 'ik' && $('targetPath').value === 'iterations'
   $('durationLabel').textContent =
@@ -177,17 +192,52 @@ if (window.armWindow) {
   })
   function showMaximized(maximized) {
     const button = $('winMax')
-    button.textContent = maximized ? '❐' : '□'
+    button
+      .querySelector('path')
+      .setAttribute(
+        'd',
+        maximized ? 'M3 5h8v8H3zM5 5V3h8v8h-2' : 'M3 3h10v10H3z',
+      )
     button.title = maximized ? '还原窗口' : '最大化'
     button.setAttribute('aria-label', button.title)
   }
   window.armWindow.onMaximized(showMaximized)
   window.armWindow
     .size()
-    .then((size) => showMaximized(size.maximized))
+    .then((size) => {
+      showMaximized(size.maximized)
+      showPinned(size.pinned)
+    })
     .catch((error) => status(error.message, true))
-  document.querySelector('.windowGrip').hidden = false
-  document.querySelector('.windowControls').hidden = false
+  $('caption').hidden = false
+  function showPinned(pinned) {
+    $('winPin').setAttribute('aria-pressed', pinned)
+    $('winPin').title = pinned ? '取消置顶' : '窗口置顶'
+  }
+  $('winPin').onclick = async () => {
+    try {
+      showPinned(await window.armWindow.togglePin())
+    } catch (error) {
+      status(error.message, true)
+    }
+  }
+  $('checkUpdate').hidden = false
+  $('checkUpdate').onclick = async () => {
+    $('checkUpdate').disabled = true
+    $('updateResult').value = '正在检查稳定版…'
+    try {
+      const { latest, available, cached } = await window.armWindow.checkUpdate()
+      $('updateResult').value = available
+        ? '发现新版本 v' + latest
+        : cached
+          ? '备用源记录的最新版本为 v' + latest
+          : '已是最新版本'
+    } catch {
+      $('updateResult').value = '无法连接更新服务，可稍后重试或打开下载页。'
+    } finally {
+      $('checkUpdate').disabled = false
+    }
+  }
   $('winMin').onclick = () => window.armWindow.action('minimize')
   $('winMax').onclick = () => window.armWindow.action('maximize')
   $('winClose').onclick = () => window.armWindow.action('close')
@@ -207,6 +257,16 @@ if (window.armWindow) {
   }
 }
 const nativeWindow = window.armWindow || window.ArmNative
+$('version').textContent = 'v' + version
+$('releases').onclick = () => {
+  if (nativeWindow) nativeWindow.action('releases')
+  else
+    window.open(
+      'https://github.com/QianYuan1437/ArmTool/releases/latest',
+      '_blank',
+      'noopener,noreferrer',
+    )
+}
 if (nativeWindow) {
   $('closeCard').hidden = false
   $('minimizeNow').onclick = () => nativeWindow.action('minimize')
@@ -214,7 +274,8 @@ if (nativeWindow) {
 }
 function forgetSolution() {
   solution = null
-  if (page === 'ik') invalidate()
+  $('ikResult').value = ''
+  if (workspace === 'ik') invalidate()
 }
 const inputs = []
 for (const [i, label] of [
@@ -257,9 +318,13 @@ function poseToFields({ p, R }) {
 function copyPose() {
   poseToFields(kin.fk(q))
 }
+function fixed(value, digits) {
+  const text = value.toFixed(digits)
+  return Number(text) === 0 ? (0).toFixed(digits) : text
+}
 function writeFields(p, e, dragging = false) {
   ;[...p.map((x) => x * 1000), e.x / rad, e.y / rad, e.z / rad].forEach(
-    (x, i) => (inputs[i].value = x.toFixed(5)),
+    (x, i) => (inputs[i].value = fixed(x, 5)),
   )
   forgetSolution()
   $('ikResult').value = ''
@@ -283,7 +348,7 @@ function syncTargetMode() {
   $('resample').hidden = mode !== 'random'
   $('dragOptions').hidden = mode !== 'drag'
   view?.targetMode(
-    !$('ikPane').hidden && !!kin,
+    !$('ikPane').hidden && !!kin && !!targetValues(),
     mode === 'drag' ? $('dragMode').value : null,
   )
 }
@@ -299,8 +364,8 @@ $('targetMode').onchange = () => {
 $('resample').onclick = sampleTarget
 $('copyPose').onclick = () => {
   $('targetMode').value = 'manual'
-  syncTargetMode()
   copyPose()
+  syncTargetMode()
 }
 $('dragMode').onchange = syncTargetMode
 $('liveSolve').onchange = cancelLive
@@ -366,12 +431,11 @@ function draw() {
   const f = kin.frames(q)
   view?.pose(f)
   f.ee.p.forEach(
-    (n, i) =>
-      ($('xyz').children[i].lastChild.textContent = (1000 * n).toFixed(2)),
+    (n, i) => ($('xyz').children[i].lastChild.textContent = fixed(1000 * n, 2)),
   )
   for (let i = 0; i < q.length; i++) {
     const row = $('joints').children[i],
-      value = (q[i] * coordFactor(i)).toFixed(3)
+      value = fixed(q[i] * coordFactor(i), 3)
     row.querySelector('[type=range]').value = value
     row.querySelector('[type=number]').value = value
   }
@@ -398,6 +462,7 @@ function buildJoints() {
     range.type = 'range'
     num.type = 'number'
     num.id = 'j' + i
+    num.onfocus = stop
     const factor = coordFactor(i)
     const digits = Math.max(
       8,
@@ -412,7 +477,7 @@ function buildJoints() {
       el.step = 'any'
       el.setAttribute('aria-label', name + ' ' + unit.textContent)
       el.addEventListener(el === range ? 'input' : 'change', () => {
-        stop()
+        invalidate()
         forgetSolution()
         const value = el.valueAsNumber
         if (Number.isFinite(value))
@@ -433,7 +498,41 @@ function buildJoints() {
     $('joints').append(row)
   })
 }
+function updatePoints(message) {
+  if (modelId !== 'custom') {
+    try {
+      localStorage.setItem(
+        'armtool.points.v1.' + modelId,
+        JSON.stringify(path.points),
+      )
+    } catch {
+      status('无法保存路径点，当前修改仅在本次会话有效', true)
+    }
+  }
+  invalidate()
+  drawPoints()
+  status(message)
+}
+$('undoPoint').onclick = () => {
+  path.undo()
+  updatePoints('已撤销路径点编辑')
+}
+$('redoPoint').onclick = () => {
+  path.redo()
+  updatePoints('已重做路径点编辑')
+}
+$('clearPoints').onclick = () => {
+  path.edit([])
+  updatePoints('已清空路径点，可撤销')
+}
 function drawPoints() {
+  const { points } = path
+  $('undoPoint').disabled = !path.canUndo
+  $('redoPoint').disabled = !path.canRedo
+  $('clearPoints').disabled = !points.length
+  $('addPoint').disabled = points.length >= 32
+  $('points').dataset.empty =
+    points.length === 0 ? '记录至少两个路径点以生成轨迹' : ''
   $('points').replaceChildren()
   for (const [i, p] of points.entries()) {
     const tag = document.createElement('div')
@@ -443,7 +542,7 @@ function drawPoints() {
     go.textContent = '点 ' + String(i + 1).padStart(2, '0')
     go.title = '查看此点的关节位姿'
     go.onclick = () => {
-      stop()
+      invalidate()
       forgetSolution()
       q = p.slice()
       draw()
@@ -451,10 +550,8 @@ function drawPoints() {
     del.textContent = '×'
     del.setAttribute('aria-label', '删除点 ' + (i + 1))
     del.onclick = () => {
-      points.splice(i, 1)
-      status('已删除路径点 ' + (i + 1))
-      invalidate()
-      drawPoints()
+      path.edit(points.filter((_, index) => index !== i))
+      updatePoints('已删除路径点 ' + (i + 1))
     }
     tag.append(go, del)
     $('points').append(tag)
@@ -463,17 +560,27 @@ function drawPoints() {
 async function activate(s, id, files = [], tree = null, tip = null) {
   const next = new Kinematics(s),
     dir = names[id] ? './models/' + id + '/' : null
-  const missing = await view?.model(next, dir, files, next.frames(next.home))
+  // Each imported document owns its own tip drafts, even for identical joint counts.
+  const key = id === 'custom' ? (tree?.links.get(tip) ?? s) : id
+  const draft = drafts.get(key)
+  const pose = draft?.q.slice() ?? next.home.slice()
+  const missing = await view?.model(next, dir, files, next.frames(pose))
+  if (kin)
+    drafts.set(activeKey, { q, path, target: inputs.map((el) => el.value) })
+  if (id === 'custom') {
+    if (custom && custom.s !== s && (!tree || custom.tree !== tree)) {
+      for (const k of drafts.keys()) if (typeof k !== 'string') drafts.delete(k)
+    }
+    custom = { s, tree, files, tip }
+    $('model').querySelector('[value=custom]')?.remove()
+    $('model').add(new Option(s.name, 'custom'))
+  }
+  activeKey = key
   kin = next
-  q = kin.home.slice()
+  q = pose
   modelId = id
   activeTree = tree
   localFiles = files
-  const custom = Array.from($('model').options).find(
-    (o) => o.value === 'custom',
-  )
-  custom?.remove()
-  if (id === 'custom') $('model').add(new Option(s.name, 'custom'))
   $('model').value = id
   $('tipLabel').hidden = !tree || tree.tips.length < 2
   $('tip').replaceChildren(...(tree?.tips || []).map((t) => new Option(t, t)))
@@ -483,15 +590,24 @@ async function activate(s, id, files = [], tree = null, tip = null) {
   $('solver').querySelector('[value=CCD]').disabled =
     s.joint_types?.includes('prismatic') || false
   if ($('solver').selectedOptions[0].disabled) $('solver').value = 'LM'
-  points = [
-    q.slice(),
-    q.map((a, i) => a + 0.12 * (i % 2 ? kin.lower[i] - a : kin.upper[i] - a)),
-  ]
+  let saved
+  if (!draft && id !== 'custom') {
+    try {
+      saved = JSON.parse(localStorage.getItem('armtool.points.v1.' + id))
+    } catch {
+      status('未能读取已保存的路径点', true)
+    }
+  }
+  path = draft?.path ?? waypointHistory(kin, saved)
   invalidate()
   buildJoints()
   draw()
   $('targetMode').value = 'manual'
   copyPose()
+  if (draft) {
+    inputs.forEach((el, i) => (el.value = draft.target[i]))
+    updateMarker()
+  }
   syncTargetMode()
   drawPoints()
   $('ikResult').value = ''
@@ -510,13 +626,21 @@ async function preset(id) {
 $('model').onchange = () =>
   task(async () => {
     try {
-      await preset($('model').value)
+      if ($('model').value === 'custom')
+        await activate(
+          custom.s,
+          'custom',
+          custom.files,
+          custom.tree,
+          custom.tip,
+        )
+      else await preset($('model').value)
     } finally {
       $('model').value = modelId
     }
   })
 $('home').onclick = () => {
-  stop()
+  invalidate()
   q = kin.home.slice()
   forgetSolution()
   draw()
@@ -650,11 +774,10 @@ async function solveTarget(version, apply = true, liveMode = false) {
   return best.converged
 }
 $('addPoint').onclick = () => {
-  if (points.length >= 32) return status('最多 32 个路径点', true)
-  points.push(q.slice())
-  status('已记录路径点 ' + points.length)
-  invalidate()
-  drawPoints()
+  if (path.points.length >= 32) return
+  path.edit([...path.points, q.slice()])
+  updatePoints('已记录路径点 ' + path.points.length)
+  $('points').scrollLeft = $('points').scrollWidth
 }
 for (const id of ['duration', 'profile', 'targetPath'])
   $(id).onchange = () => {
@@ -681,7 +804,7 @@ async function compute() {
     }
   } else {
     motion = sampleMotion(
-      page === 'ik' ? [solution.start, solution.end] : points,
+      page === 'ik' ? [solution.start, solution.end] : path.points,
       duration,
       $('profile').value,
     )
@@ -722,10 +845,13 @@ function seek(fraction) {
     track.samples.length - 1,
     Math.max(0, Math.round(fraction * (track.samples.length - 1))),
   )
-  if (page === 'fk') solution = null
-  q = track.samples[i].slice()
-  draw()
-  $('scrub').value = fraction
+  if (page === 'fk' && (solution || $('ikResult').value)) forgetSolution()
+  if (track.index !== i) {
+    track.index = i
+    q = track.samples[i].slice()
+    draw()
+  }
+  $('scrub').value = i / (track.samples.length - 1)
   progress(track.times[i], track.times.at(-1))
 }
 $('scrub').oninput = () => {
@@ -742,11 +868,13 @@ function togglePlayback() {
     if (!(await compute())) return
     const total = track.times.at(-1),
       f = Number($('scrub').value)
-    const start = performance.now() - (f >= 0.999 ? 0 : f) * total * 1000
+    const last = track.samples.length - 1
+    const resume = Math.round(f * last) === last ? 0 : f
+    const start = performance.now() - resume * total * 1000
     $('play').textContent = $('targetPlay').textContent = '暂停'
     status('播放' + $('trackName').textContent)
     const tick = (now) => {
-      const fraction = Math.min(1, (now - start) / (total * 1000))
+      const fraction = Math.max(0, Math.min(1, (now - start) / (total * 1000)))
       seek(fraction)
       if (fraction < 1) playing = requestAnimationFrame(tick)
       else {
@@ -757,6 +885,9 @@ function togglePlayback() {
     playing = requestAnimationFrame(tick)
   })
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing) stop()
+})
 $('play').onclick = $('targetPlay').onclick = togglePlayback
 $('csv').onclick = () =>
   task(async () => {
@@ -780,7 +911,7 @@ $('csv').onclick = () =>
       ),
     )
     const csv = [header.join(','), ...rows].join('\r\n')
-    status('导出 CSV · ' + track.samples.length + ' 个样本')
+    status('已生成 CSV · ' + track.samples.length + ' 个样本')
     if (window.ArmNative) {
       ArmNative.saveCsv(csv)
       return
@@ -810,6 +941,7 @@ $('settingsPane').addEventListener('change', (e) => {
 })
 settings(view, () => {
   cancelLive()
+  forgetSolution()
   invalidate()
 })
 styleSelects()

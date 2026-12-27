@@ -6,6 +6,15 @@ export function activity(list, filter, clear, empty) {
     hour12: false,
   })
   const entries = []
+  function summary() {
+    const item = list.lastElementChild
+    const line = document.getElementById('summary')
+    line.textContent = item?.lastElementChild.textContent ?? '暂无记录'
+    line.classList.toggle(
+      'warning',
+      item?.classList.contains('warning') ?? false,
+    )
+  }
   function visible(entry) {
     return filter.value === 'all' || entry.warning
   }
@@ -25,6 +34,7 @@ export function activity(list, filter, clear, empty) {
   function render() {
     list.replaceChildren(...entries.filter(visible).map(row))
     empty.hidden = !!list.childElementCount
+    summary()
   }
   filter.onchange = () => {
     render()
@@ -49,6 +59,7 @@ export function activity(list, filter, clear, empty) {
       list.firstElementChild?.remove()
     if (visible(entry)) list.append(row(entry))
     empty.hidden = !!list.childElementCount
+    summary()
     if (pinned) list.scrollTop = list.scrollHeight
   }
 }

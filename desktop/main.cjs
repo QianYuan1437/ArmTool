@@ -116,7 +116,11 @@ app.whenReady().then(() => {
   }
   ipcMain.handle('window:pin', (event) => {
     if (!trusted(event)) throw Error('窗口不可用')
-    window.setAlwaysOnTop(!window.isAlwaysOnTop())
+    const pin = !window.isAlwaysOnTop()
+    window.setAlwaysOnTop(pin)
+    // Windows can reject the floating level for a frameless window filling the work area.
+    if (process.platform === 'win32' && pin && !window.isAlwaysOnTop())
+      window.setAlwaysOnTop(true, 'pop-up-menu')
     return window.isAlwaysOnTop()
   })
   ipcMain.handle('window:update', (event) => {

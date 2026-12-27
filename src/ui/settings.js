@@ -37,7 +37,14 @@ export function applySavedAppearance() {
 export function settings(view, invalidate) {
   const byId = (id) => document.getElementById(id)
   const stored = readSettings()
-  const ids = ['theme', 'backdrop', 'backend', 'showGrid', 'showTrail']
+  const ids = [
+    'theme',
+    'backdrop',
+    'backend',
+    'showGrid',
+    'showTrail',
+    'showLog',
+  ]
   const media = matchMedia('(prefers-color-scheme: dark)')
   let accent = Object.hasOwn(accents, stored.accent) ? stored.accent : 'gold'
   for (const id of ids) {
@@ -51,6 +58,10 @@ export function settings(view, invalidate) {
   }
   const apply = () => {
     const dark = appearance(byId('theme').value, accent, byId('backdrop').value)
+    document.querySelector('.logCard').hidden = !byId('showLog').checked
+    document
+      .querySelector('.studio')
+      .classList.toggle('hideLog', !byId('showLog').checked)
     window.ArmNative?.setDarkNavigation(dark)
     document.querySelector('meta[name=theme-color]').content = dark
       ? '#1b1b24'

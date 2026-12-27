@@ -3,10 +3,12 @@ const {
   BrowserWindow,
   protocol,
   net,
+  shell,
   session,
   screen,
   ipcMain,
 } = require('electron')
+const { checkUpdate } = require('./updates.cjs')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
@@ -87,6 +89,7 @@ app.whenReady().then(() => {
       width,
       height,
       maximized: window.isMaximized(),
+      pinned: window.isAlwaysOnTop(),
       minWidth: Math.min(area.width, 400),
       minHeight: Math.min(area.height, 420),
       maxWidth: area.width,
@@ -111,6 +114,19 @@ app.whenReady().then(() => {
       console.warn('Window size:', error.message)
     }
   }
+  ipcMain.handle('window:pin', (event) => {
+    if (!trusted(event)) throw Error('窗口不可用')
+    const pin = !window.isAlwaysOnTop()
+    window.setAlwaysOnTop(pin)
+    // Windows can reject the floating level for a frameless window filling the work area.
+    if (process.platform === 'win32' && pin && !window.isAlwaysOnTop())
+      window.setAlwaysOnTop(true, 'pop-up-menu')
+    return window.isAlwaysOnTop()
+  })
+  ipcMain.handle('window:update', (event) => {
+    if (!trusted(event)) throw Error('窗口不可用')
+    return checkUpdate(app.getVersion(), net.fetch)
+  })
   ipcMain.handle('window:size', (event) => {
     if (trusted(event)) return sizes()
   })
@@ -140,6 +156,10 @@ app.whenReady().then(() => {
   })
   ipcMain.on('window:action', (event, action) => {
     if (!trusted(event)) return
+    if (action === 'releases')
+      shell
+        .openExternal('https://github.com/QianYuan1437/ArmTool/releases/latest')
+        .catch(console.warn)
     if (action === 'minimize') window.minimize()
     if (action === 'maximize') {
       if (window.isMaximized()) window.unmaximize()

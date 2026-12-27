@@ -3,9 +3,6 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { viewBall } from './view-ball'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { STLLoader } from 'three/addons/loaders/STLLoader.js'
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
-import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const v = (p) => new T.Vector3(...p)
@@ -36,7 +33,10 @@ function setPose(o, { p, R }) {
 function dispose(o) {
   o.traverse((n) => {
     n.geometry?.dispose()
-    for (const m of [].concat(n.material || [])) m.dispose()
+    for (const m of [].concat(n.material || [])) {
+      for (const prop of Object.values(m)) if (prop?.isTexture) prop.dispose()
+      m.dispose()
+    }
   })
 }
 function resolveFile(path, files) {
@@ -80,15 +80,21 @@ async function visual(desc, files) {
       return url
     })
     try {
-      if (ext === 'stl') o = new T.Mesh(new STLLoader().parse(buffer), mat)
-      else if (ext === 'obj')
+      if (ext === 'stl') {
+        const { STLLoader } = await import('three/addons/loaders/STLLoader.js')
+        o = new T.Mesh(new STLLoader().parse(buffer), mat)
+      } else if (ext === 'obj') {
+        const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js')
         o = new OBJLoader().parse(new TextDecoder().decode(buffer))
-      else if (ext === 'dae')
+      } else if (ext === 'dae') {
+        const { ColladaLoader } = await import(
+          'three/addons/loaders/ColladaLoader.js'
+        )
         o = new ColladaLoader(manager).parse(
           new TextDecoder().decode(buffer),
           '',
         ).scene
-      else if (ext === 'glb' || ext === 'gltf')
+      } else if (ext === 'glb' || ext === 'gltf')
         o = (await new GLTFLoader(manager).parseAsync(buffer, '')).scene
       else throw Error(desc.file)
       o.scale.multiply(v(desc.scale))
@@ -318,7 +324,12 @@ export class ArmView {
     this.render()
   }
   render() {
-    this.renderer.render(this.scene, this.camera)
-    this.paintBall?.()
+    if (this.request) return
+    this.request = requestAnimationFrame(() => {
+      this.request = 0
+      if (!this.el.clientWidth) return
+      this.renderer.render(this.scene, this.camera)
+      this.paintBall?.()
+    })
   }
 }

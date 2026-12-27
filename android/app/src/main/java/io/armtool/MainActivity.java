@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private WebView view;
     private ValueCallback<Uri[]> chooser;
     private String export;
+    private final ExecutorService writer = Executors.newSingleThreadExecutor();
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         WindowManager.LayoutParams layout = getWindow().getAttributes();
@@ -59,7 +60,12 @@ public final class MainActivity extends Activity {
                 chooser = cb;
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                startActivityForResult(intent, 1);
+                try { startActivityForResult(intent, 1); }
+                catch (ActivityNotFoundException e) {
+                    chooser = null;
+                    cb.onReceiveValue(null);
+                    notifyUser("未找到可用的文件选择器");
+                }
                 return true;
             }
         });
@@ -116,15 +122,28 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void saveCsv(String csv) {
             runOnUiThread(() -> {
+                if (export != null || isDestroyed()) return;
                 export = csv;
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/csv")
-                    .putExtra(Intent.EXTRA_TITLE,"armtool-trajectory.csv"), 2);
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/csv")
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE,"armtool-trajectory.csv"), 2);
+                } catch (ActivityNotFoundException e) {
+                    export = null;
+                    notifyUser("未找到可用的文件保存程序");
+                }
             });
         }
     }
     private void performAction(String action) {
         if ("minimize".equals(action)) moveTaskToBack(true);
         else if ("exit".equals(action)) finishAndRemoveTask();
+        else if ("releases".equals(action)) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/QianYuan1437/ArmTool/releases/latest")));
+            } catch (ActivityNotFoundException e) { notifyUser("未找到可用的浏览器"); }
+        }
     }
     private void handleBack() {
         view.evaluateJavascript("(() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); return !!d; })()", result -> {
@@ -145,15 +164,35 @@ public final class MainActivity extends Activity {
             }
             chooser.onReceiveValue(files); chooser = null;
         }
-        if (code == 2 && result == RESULT_OK && data != null && export != null) {
-            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                out.write(export.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            } catch (IOException e) { android.widget.Toast.makeText(this,e.toString(),1).show(); }
+        if (code == 2) {
+            String csv = export;
+            export = null;
+            if (result != RESULT_OK) return;
+            Uri uri = data == null ? null : data.getData();
+            if (uri == null || csv == null) {
+                notifyUser("未能保存，请重新导出 CSV");
+                return;
+            }
+            writer.execute(() -> {
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException("无法打开目标文件");
+                    out.write(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch (IOException | RuntimeException e) {
+                    notifyUser("CSV 保存失败：" + e.getMessage());
+                    return;
+                }
+                notifyUser("CSV 已保存");
+            });
         }
-        if (code == 2) export = null;
+    }
+    private void notifyUser(String text) {
+        runOnUiThread(() -> android.widget.Toast.makeText(getApplicationContext(), text,
+            android.widget.Toast.LENGTH_SHORT).show());
     }
     @Override protected void onDestroy() {
         thread.execute(() -> { try { kernel.close(); } catch (Exception ignored) {} });
+        if (chooser != null) chooser.onReceiveValue(null);
+        writer.shutdown();
         thread.shutdown(); view.destroy(); super.onDestroy();
     }
 }

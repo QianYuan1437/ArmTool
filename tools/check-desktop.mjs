@@ -1,3 +1,4 @@
+import { checkWorkbench } from './check-workbench.mjs'
 import { checkJointInput } from './check-joint-input.mjs'
 // Exercise the actual packaged Electron protocol, assets and renderer on both desktop runners.
 import assert from 'node:assert/strict'
@@ -34,6 +35,7 @@ try {
   )
   assert.equal(await page.locator('#scene canvas').count(), 1)
   await checkJointInput(page)
+  await checkWorkbench(page)
   const bundle = await app.evaluate(({ app }) => {
     const fs = process.getBuiltinModule('fs'),
       path = process.getBuiltinModule('path')
@@ -72,6 +74,18 @@ try {
     'true',
   )
   if (process.platform === 'win32') {
+    await page.click('#winPin')
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#winPin').getAttribute('aria-pressed') ===
+        'true',
+    )
+    await page.click('#winPin')
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#winPin').getAttribute('aria-pressed') ===
+        'false',
+    )
     await page.click('#winMax')
     await page.waitForFunction(
       () => document.querySelector('#winMax').title === '还原窗口',

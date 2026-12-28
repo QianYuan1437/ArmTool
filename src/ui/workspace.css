@@ -1786,8 +1786,7 @@ body[data-platform='android'] .rail button {
   }
   .studio:has(#analysis:not([hidden])):not([data-page='settings']) {
     grid-template-rows: minmax(414px, 1fr) auto auto;
-    height: auto;
-    min-height: 100%;
+    height: 100%;
   }
   .studio:has(#analysis:not([hidden])).hideLog:not([data-page='settings']) {
     grid-template-rows: minmax(414px, 1fr) auto;
@@ -1938,6 +1937,35 @@ body[data-platform='android'] .rail button {
     --gap: 8px;
     --pad: 11px;
     --height: 30px;
+    &[data-page='ik'] .parameters {
+      --height: 27px;
+      --pad: 9px;
+    }
+    #ikPane label:not(.switch):not(.fields label) {
+      margin: 3px 0;
+    }
+    .fields {
+      gap: 4px 8px;
+      margin: 5px 0;
+    }
+    .fields label {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      font-size: 11px;
+    }
+    .fields input {
+      font-size: 12px;
+      padding-inline: 4px;
+    }
+    #ikResult:not(:empty) {
+      font-size: 12px;
+      margin-top: 5px;
+      padding: 5px 7px;
+      line-height: 1.4;
+    }
+    .replay {
+      margin: 4px 0 6px;
+    }
     .viewport {
       flex-basis: 186px;
     }

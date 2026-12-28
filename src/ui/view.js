@@ -179,8 +179,17 @@ export class ArmView {
     this.scene.add(this.tcp)
     this.path = new T.Line(
       new T.BufferGeometry(),
+      new T.LineBasicMaterial({
+        color: 0xd05b39,
+        transparent: true,
+        opacity: 0.46,
+      }),
+    )
+    this.traversed = new T.Line(
+      new T.BufferGeometry(),
       new T.LineBasicMaterial({ color: 0xd05b39 }),
     )
+    this.path.add(this.traversed)
     this.scene.add(this.path)
     this.target = new T.Group()
     this.target.add(
@@ -380,6 +389,12 @@ export class ArmView {
     this.path.geometry = new T.BufferGeometry().setFromPoints(
       poses.map((p) => v(p.p)),
     )
+    this.traversed.geometry.dispose()
+    this.traversed.geometry = this.path.geometry.clone()
+    this.seekPath(0)
+  }
+  seekPath(index) {
+    this.traversed.geometry.setDrawRange(0, index + 1)
     this.render()
   }
   render() {

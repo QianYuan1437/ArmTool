@@ -69,6 +69,15 @@ try {
   await checkJointInput(page)
   await checkDock()
   assert((await page.locator('.viewport').boundingBox()).y < 1)
+  await page.click('#viewBall')
+  assert.equal(await page.locator('.axisKey[aria-pressed=true]').count(), 7)
+  await page.locator('.point:first-child .editKey').click()
+  await page.click('#dragPoint')
+  assert(await page.isVisible('#scene .jointOverlay'))
+  assert((await page.locator('.viewport').boundingBox()).y < 1)
+  await page.click('#numericPoint')
+  await page.click('#cancelPoint')
+  await checkDock()
   await page.click('#dhOpen')
   await page.click('#applyDH')
   await page.waitForFunction(() =>
@@ -78,7 +87,13 @@ try {
   await page.waitForFunction(
     () => +document.querySelector('#scrub').value > 0.05,
   )
-  await page.click('#curves')
+  // Slow WebViews can already be at the end and have auto-opened the plots.
+  await page.evaluate(() => {
+    const play = document.querySelector('#play')
+    if (play.classList.contains('playing')) play.click()
+    if (document.querySelector('#analysis').hidden)
+      document.querySelector('#curves').click()
+  })
   await page.waitForSelector('#analysis')
   await page.click('#jointKeys button:nth-child(2)')
   const chart = page.locator('.graph canvas[role=slider]').first()

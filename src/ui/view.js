@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
+import { jointFrames } from './joint-frames'
 import { viewBall } from './view-ball'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -203,7 +204,9 @@ export class ArmView {
       this.camera,
       this.controls,
       () => document.querySelector('#fit').click(),
+      () => this.onAxes?.(),
     )
+    this.framesUI = jointFrames(this)
     new ResizeObserver(() => {
       const w = el.clientWidth,
         h = el.clientHeight
@@ -278,6 +281,9 @@ export class ArmView {
       dispose(this.group)
     }
     this.contact.visible = !!dir
+    this.kin = kin
+    this.axisSelection = null
+    this.framesUI.cancel()
     this.group = group
     this.nodes = nodes
     this.scene.add(group)
@@ -327,6 +333,7 @@ export class ArmView {
     this.render()
   }
   pose(f) {
+    this.frames = f
     f.links.forEach((p, i) => setPose(this.nodes[i], p))
     setPose(this.tcp, f.ee)
     const pts = [f.links[0].p, ...f.jointPos, f.ee.p].map(v)
@@ -386,5 +393,6 @@ export class ArmView {
     if (!this.el.clientWidth) return
     this.renderer.render(this.scene, this.camera)
     this.paintBall?.()
+    this.framesUI.paint()
   }
 }

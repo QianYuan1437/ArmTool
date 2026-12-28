@@ -150,6 +150,14 @@
               </div>
               <div class="viewTools">
                 <button
+                  id="dragArm"
+                  data-icon="move"
+                  title="拖动模型调整关节"
+                  aria-pressed="false"
+                >
+                  <span>拖动模型</span>
+                </button>
+                <button
                   id="gridShortcut"
                   data-icon="grid"
                   title="地面网格"
@@ -170,9 +178,10 @@
               width="160"
               height="160"
               tabindex="0"
-              role="group"
-              aria-label="视角球，拖动或用方向键旋转视角"
-              title="拖动旋转视角 · 双击适配"
+              role="button"
+              aria-pressed="false"
+              aria-label="显示全部关节坐标轴"
+              title="单击切换关节坐标轴 · 拖动旋转视角 · 双击适配"
             ></canvas>
             <div
               class="viewTools cameraTools"
@@ -200,6 +209,9 @@
                 <h2 id="trackName">路径点轨迹</h2>
                 <span id="pointCount"></span>
               </div>
+              <button id="ikPoints" class="quiet" hidden data-icon="edit">
+                编辑路径点
+              </button>
               <div id="pointActions">
                 <button
                   class="quiet"
@@ -235,10 +247,31 @@
               </div>
             </div>
             <div class="points" id="points"></div>
+            <div id="editPoint" hidden>
+              <strong id="editingName"></strong>
+              <div class="editModes" role="group" aria-label="路径点输入方式">
+                <button
+                  id="numericPoint"
+                  data-icon="sliders"
+                  aria-pressed="true"
+                >
+                  数值输入
+                </button>
+                <button id="dragPoint" data-icon="move" aria-pressed="false">
+                  拖动模型
+                </button>
+              </div>
+              <button id="cancelPoint" class="quiet">取消</button>
+              <button id="savePoint" class="primary" data-icon="check">
+                保存
+              </button>
+              <small id="editHelp"></small>
+            </div>
             <div class="replay" id="replay" hidden>
               <label
                 >播放内容<select id="targetPath">
                   <option value="motion">到目标的关节轨迹</option>
+                  <option value="points">路径点轨迹</option>
                   <option value="iterations">求解迭代过程</option>
                 </select></label
               >

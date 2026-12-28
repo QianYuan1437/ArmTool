@@ -1,7 +1,7 @@
 import { Spherical, Vector3, MathUtils } from 'three'
 
 // The orbit is Z-up. Spherical uses Y-up internally, so swap axes at its boundary.
-export function viewBall(canvas, camera, orbit, fit) {
+export function viewBall(canvas, camera, orbit, fit, toggle) {
   const ctx = canvas.getContext('2d')
   const axes = [
     { name: 'X', dir: new Vector3(1, 0, 0), color: '#b95043' },
@@ -29,15 +29,26 @@ export function viewBall(canvas, camera, orbit, fit) {
   }
   canvas.onpointermove = (e) => {
     if (last?.id !== e.pointerId) return
+    if (!last.moved && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4)
+      return
+    last.moved = true
     rotate(e.clientX - last.x, e.clientY - last.y)
     last.x = e.clientX
     last.y = e.clientY
+  }
+  canvas.onpointerup = (e) => {
+    if (last?.id === e.pointerId && !last.moved) toggle()
   }
   canvas.onlostpointercapture = () => {
     last = null
   }
   canvas.ondblclick = fit
   canvas.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (!e.repeat) toggle()
+      return
+    }
     const direction = {
       ArrowUp: [0, -6],
       ArrowDown: [0, 6],

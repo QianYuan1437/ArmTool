@@ -503,7 +503,7 @@ body.workbench {
   align-items: center;
   padding-block: 3px;
 }
-.joint label {
+.joint .axisKey {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -991,7 +991,9 @@ input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
 }
 .logCard {
   grid-column: 1/-1;
-  overflow: hidden;
+  overflow: clip;
+  min-height: max-content;
+  align-self: start;
   border-radius: 10px;
 }
 #toggleLog {
@@ -2001,7 +2003,7 @@ body[data-platform='android'] .rail button {
       gap: 5px;
       padding: 0;
     }
-    .joint label {
+    .joint .axisKey {
       max-width: 58px;
       font-size: 12px;
     }
@@ -2120,5 +2122,157 @@ body[data-platform='android'] .rail button {
   .chartHead h2 {
     font-size: 12px;
     gap: 3px;
+  }
+}
+
+.logCard:has(#toggleLog[aria-expanded='true']) {
+  height: max-content;
+}
+.studio:not([data-page='settings']):has(
+    .logCard:not([hidden]) #toggleLog[aria-expanded='true']
+  ) {
+  height: auto;
+  min-height: 100%;
+}
+#viewBall[aria-pressed='true'],
+#viewBall[aria-pressed='mixed'] {
+  outline: 2px solid var(--seed);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--tint);
+}
+#viewBall:focus-visible {
+  box-shadow: 0 0 0 6px var(--soft);
+}
+.joint .axisKey {
+  display: block;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 25px;
+  padding: 2px 9px;
+  border: 1px solid var(--soft);
+  border-radius: 999px;
+  color: var(--seed);
+  background: var(--tint);
+}
+.joint .axisKey[aria-pressed='true'] {
+  background: var(--seed);
+  color: var(--on-seed);
+  border-color: var(--seed);
+}
+.axisKey:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--soft);
+}
+#scene .jointOverlay {
+  pointer-events: none;
+}
+#scene[data-drag='true'] canvas:first-child {
+  cursor: grab;
+}
+#scene[data-drag='true'] canvas:first-child:active {
+  cursor: grabbing;
+}
+#ikPoints {
+  color: var(--seed);
+  margin-left: auto;
+  background: var(--tint);
+}
+.point .editKey {
+  padding-inline: 5px;
+}
+.editKey svg {
+  width: 14px;
+  height: 14px;
+}
+.point .editKey:hover:not(:disabled) {
+  color: var(--seed);
+}
+#editPoint,
+.editModes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#editPoint {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+#editingName {
+  font-size: 13px;
+  margin-right: 4px;
+}
+#editPoint button {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-height: 30px;
+  gap: 5px;
+}
+#editPoint small {
+  flex: 1 0 100%;
+}
+#cancelPoint {
+  margin-left: auto;
+}
+.editModes {
+  background: var(--field);
+  padding: 2px;
+  border-radius: 9px;
+  gap: 1px;
+}
+.editModes button {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.editModes button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--seed);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.trajectory:has(#editPoint:not([hidden]))
+  :is(.transport, .timeline, .replay, #pointActions, #points) {
+  display: none;
+}
+@media (max-width: 960px) {
+  .joint .axisKey {
+    padding-inline: 5px;
+  }
+  #dragArm span {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  #editPoint .editModes {
+    order: -1;
+    justify-content: stretch;
+    flex: 1 0 100%;
+  }
+  .editModes button {
+    flex: 1;
+  }
+  #editPoint button {
+    min-height: 34px;
+  }
+  #robotName {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 780px) {
+  .studio:has(#editPoint:not([hidden])) .parameters > section:first-child {
+    display: none;
+  }
+  .studio:has(#editPoint:not([hidden])) .trajectory {
+    grid-row: 3;
+  }
+  .joint .axisKey {
+    padding-inline: 10px;
+    min-height: 30px;
+  }
+  .point button {
+    min-height: 34px;
+  }
+  .point .editKey {
+    padding-inline: 9px;
   }
 }

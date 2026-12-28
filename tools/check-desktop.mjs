@@ -1,3 +1,4 @@
+import { checkEditing } from './check-editing.mjs'
 import { checkWorkbench } from './check-workbench.mjs'
 import { checkJointInput } from './check-joint-input.mjs'
 // Exercise the actual packaged Electron protocol, assets and renderer on both desktop runners.
@@ -33,8 +34,12 @@ try {
     null,
     { timeout: 60000 },
   )
-  assert.equal(await page.locator('#scene canvas').count(), 1)
+  assert.equal(
+    await page.locator('#scene canvas:not(.jointOverlay)').count(),
+    1,
+  )
   await checkJointInput(page)
+  await checkEditing(page)
   await checkWorkbench(page)
   const bundle = await app.evaluate(({ app }) => {
     const fs = process.getBuiltinModule('fs'),

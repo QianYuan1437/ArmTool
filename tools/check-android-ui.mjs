@@ -78,6 +78,28 @@ try {
   await page.waitForFunction(
     () => +document.querySelector('#scrub').value > 0.05,
   )
+  await page.click('#curves')
+  await page.waitForSelector('#analysis')
+  await page.click('#jointKeys button:nth-child(2)')
+  const chart = page.locator('.graph canvas[role=slider]').first()
+  await chart.scrollIntoViewIfNeeded()
+  const [x, y] = await chart.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return [box.x + box.width * 0.5, box.y + box.height * 0.5].map((v) =>
+      Math.round(v * devicePixelRatio),
+    )
+  })
+  await shell('input tap ' + x + ' ' + y)
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('#play').classList.contains('playing') &&
+      Number(document.querySelector('#scrub').value) < 0.8,
+  )
+  assert.equal(
+    await page.locator('#j0').inputValue(),
+    await page.locator('.plotTitle output').first().textContent(),
+  )
+  assert.match(await page.innerText('.motionPlot:last-child'), /缺少完整/)
   await page.click('#ikTab')
   await page.click('#copyPose')
   await page.click('#solve')

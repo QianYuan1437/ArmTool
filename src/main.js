@@ -1,3 +1,5 @@
+import { computeEfforts, iterationMotion } from './core/dynamics'
+import { motionCharts } from './ui/charts'
 import { version } from '../package.json'
 import { addIcons, icon } from './ui/icons'
 import './ui/workspace.css'
@@ -37,6 +39,12 @@ let kin,
   localFiles = [],
   modelId = 'panda',
   busy = false
+const charts = motionCharts((index) => {
+  if (track && !busy) {
+    stop()
+    seekIndex(index)
+  }
+})
 const log = activity($('logList'), $('logFilter'), $('clearLog'), $('logEmpty'))
 let noticeTimer
 function status(text, warning = false, group = '') {
@@ -80,6 +88,9 @@ function invalidate() {
   stop()
   const hadTrack = !!track
   track = null
+  charts.reset()
+  $('prevStep').disabled = true
+  $('nextStep').disabled = false
   $('scrub').disabled = true
   $('scrub').value = 0
   progress(0, 0)
@@ -242,6 +253,8 @@ if (window.armWindow) {
     .then((size) => {
       showMaximized(size.maximized)
       showPinned(size.pinned)
+      $('minToTray').checked = size.minimizeToTray
+      setMinimizeLabel()
     })
     .catch((error) => status(error.message, true))
   document.querySelector('.windowControls').hidden = false
@@ -271,6 +284,26 @@ if (window.armWindow) {
       $('updateResult').value = '无法连接更新服务，可稍后重试或打开下载页。'
     } finally {
       $('checkUpdate').disabled = false
+    }
+  }
+  function setMinimizeLabel() {
+    const label = $('minToTray').checked ? '最小化到系统托盘' : '最小化'
+    $('winMin').title = label
+    $('winMin').setAttribute('aria-label', label)
+  }
+  $('trayPref').hidden = $('trayNow').hidden = false
+  $('trayNow').onclick = () => window.armWindow.action('tray')
+  $('minToTray').onchange = async () => {
+    const toggle = $('minToTray')
+    toggle.disabled = true
+    try {
+      await window.armWindow.trayPreference(toggle.checked)
+    } catch (e) {
+      toggle.checked = !toggle.checked
+      status(e.message, true)
+    } finally {
+      toggle.disabled = false
+      setMinimizeLabel()
     }
   }
   $('winMin').onclick = () => window.armWindow.action('minimize')
@@ -604,6 +637,13 @@ function drawPoints() {
     go.textContent = '点 ' + String(i + 1).padStart(2, '0')
     go.title = '查看此点的关节位姿'
     go.onclick = () => {
+      if (track) {
+        stop()
+        seekIndex(
+          Math.round((i * (track.samples.length - 1)) / (points.length - 1)),
+        )
+        return
+      }
       invalidate()
       forgetSolution()
       q = p.slice()
@@ -863,12 +903,7 @@ async function compute() {
   const t = performance.now()
   let motion
   if (page === 'ik' && $('targetPath').value === 'iterations') {
-    const history = solution.history
-    const samples = history.length === 1 ? [history[0], history[0]] : history
-    motion = {
-      samples,
-      times: samples.map((_, i) => (duration * i) / (samples.length - 1)),
-    }
+    motion = iterationMotion(solution.history, duration)
   } else {
     motion = sampleMotion(
       page === 'ik' ? [solution.start, solution.end] : path.points,
@@ -881,11 +916,13 @@ async function compute() {
     motion.samples,
     $('backend').value,
   )
-  track = { ...motion, poses }
+  const efforts = await computeEfforts(kin, motion)
+  track = { ...motion, poses, efforts }
+  charts.load(track, kin.spec)
   view?.setPath(poses)
   $('scrub').disabled = false
-  $('scrub').step = 1 / (motion.samples.length - 1)
-  progress(0, motion.times.at(-1))
+  $('scrub').step = 'any'
+  seekIndex(0)
   status(
     device +
       ' · ' +
@@ -897,33 +934,66 @@ async function compute() {
   return true
 }
 function progress(time, total) {
-  $('time').value = time.toFixed(2) + ' / ' + total.toFixed(2) + ' s'
+  const digits = track ? 3 : 2
+  $('time').value = time.toFixed(digits) + ' / ' + total.toFixed(digits) + ' s'
   $('scrub').style.setProperty(
     '--played',
     (total ? (100 * time) / total : 0) + '%',
   )
   $('scrub').setAttribute(
     'aria-valuetext',
-    time.toFixed(2) + ' 秒，共 ' + total.toFixed(2) + ' 秒',
+    time.toFixed(digits) + ' 秒，共 ' + total.toFixed(digits) + ' 秒',
   )
 }
-function seek(fraction) {
-  const i = Math.min(
-    track.samples.length - 1,
-    Math.max(0, Math.round(fraction * (track.samples.length - 1))),
-  )
-  if (page === 'fk' && (solution || $('ikResult').value)) forgetSolution()
+function seekIndex(index) {
+  const last = track.samples.length - 1
+  const i = Math.min(last, Math.max(0, index))
+  if (workspace === 'fk' && (solution || $('ikResult').value)) forgetSolution()
   if (track.index !== i) {
     track.index = i
     q = track.samples[i].slice()
     draw()
   }
-  $('scrub').value = i / (track.samples.length - 1)
-  progress(track.times[i], track.times.at(-1))
+  $('prevStep').disabled = i === 0
+  $('nextStep').disabled = i === last
+  $('scrub').value = i / last
+  progress(track.times[i], track.times[last])
+  charts.update()
 }
 $('scrub').oninput = () => {
   stop()
-  if (track) seek(Number($('scrub').value))
+  if (track)
+    seekIndex(Math.round(Number($('scrub').value) * (track.samples.length - 1)))
+}
+$('scrub').onkeydown = (e) => {
+  if (!track) return
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[
+    e.key
+  ]
+  if (step) {
+    e.preventDefault()
+    stop()
+    seekIndex(track.index + step)
+  }
+}
+for (const [id, delta] of [
+  ['prevStep', -1],
+  ['nextStep', 1],
+]) {
+  $(id).onclick = () =>
+    task(async () => {
+      if (await compute()) {
+        seekIndex(track.index + delta)
+        if (track.index === track.samples.length - 1) charts.show()
+      }
+    })
+}
+$('curves').onclick = () => {
+  if (track) charts.toggle()
+  else
+    task(async () => {
+      if (await compute()) charts.show()
+    })
 }
 function togglePlayback() {
   if (playing) {
@@ -934,19 +1004,26 @@ function togglePlayback() {
   task(async () => {
     if (!(await compute())) return
     const total = track.times.at(-1),
-      f = Number($('scrub').value)
-    const last = track.samples.length - 1
-    const resume = Math.round(f * last) === last ? 0 : f
-    const start = performance.now() - resume * total * 1000
+      last = track.samples.length - 1
+    if (track.index === last) seekIndex(0)
+    let elapsed = track.times[track.index],
+      previous = performance.now()
     $('play').lastElementChild.textContent = '暂停'
     $('play').classList.add('playing')
     status('播放' + $('trackName').textContent)
     const tick = (now) => {
-      const fraction = Math.max(0, Math.min(1, (now - start) / (total * 1000)))
-      seek(fraction)
-      if (fraction < 1) playing = requestAnimationFrame(tick)
+      elapsed += (Math.max(0, now - previous) * Number($('rate').value)) / 1000
+      previous = Math.max(previous, now)
+      // Only expose the final sample once its actual timestamp is reached.
+      const index =
+        elapsed >= total
+          ? last
+          : Math.min(last - 1, Math.floor((elapsed / total) * last + 1e-10))
+      if (index !== track.index) seekIndex(index)
+      if (index < last) playing = requestAnimationFrame(tick)
       else {
         stop()
+        charts.show()
         status('播放完成 · ' + total.toFixed(2) + ' s')
       }
     }

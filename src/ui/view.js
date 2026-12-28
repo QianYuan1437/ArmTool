@@ -349,7 +349,10 @@ export class ArmView {
       dot.position.copy(b)
       dot.scale.setScalar(radius * 1.65)
     })
-    this.render()
+    // Commit the 3D pose in the same paint as the timeline and joint values.
+    if (this.request) cancelAnimationFrame(this.request)
+    this.request = 0
+    this.paint()
   }
   targetMode(visible, mode) {
     this.target.visible = visible
@@ -376,9 +379,12 @@ export class ArmView {
     if (this.request) return
     this.request = requestAnimationFrame(() => {
       this.request = 0
-      if (!this.el.clientWidth) return
-      this.renderer.render(this.scene, this.camera)
-      this.paintBall?.()
+      this.paint()
     })
+  }
+  paint() {
+    if (!this.el.clientWidth) return
+    this.renderer.render(this.scene, this.camera)
+    this.paintBall?.()
   }
 }

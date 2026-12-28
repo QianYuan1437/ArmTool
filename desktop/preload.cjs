@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('armWindow', {
       callback(maximized),
     )
   },
+  trayPreference: (enabled) =>
+    ipcRenderer.invoke('window:trayPreference', enabled),
   togglePin: () => ipcRenderer.invoke('window:pin'),
   checkUpdate: () => ipcRenderer.invoke('window:update'),
   size: () => ipcRenderer.invoke('window:size'),

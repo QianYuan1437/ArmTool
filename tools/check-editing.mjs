@@ -4,8 +4,8 @@ export async function checkEditing(page) {
   const active = () => page.locator('.axisKey[aria-pressed=true]').count()
   const edit = () => page.click('.point:first-child .editKey')
   const saved = () =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem('armtool.points.v1.panda')),
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('armtool.points.v2.panda')).points,
     )
   const original = await page.inputValue('#j0')
   await click('viewBall')
@@ -132,4 +132,80 @@ export async function checkEditing(page) {
   await page.selectOption('#targetPath', 'motion')
   await click('jointTab')
   await click('home')
+  await checkMixedPath(page)
+}
+
+async function checkMixedPath(page) {
+  // Return to point 1 by a straight line after the example joint move.
+  await page.click('#addPoint')
+  await page.click('#ikTab')
+  await page.click('#ikPoints')
+  const modes = page.locator('.segmentMode')
+  assert.equal(await modes.count(), 2)
+  await modes.last().selectOption('linear')
+  assert.equal(await modes.first().inputValue(), 'joint')
+  await page.click('#undoPoint')
+  assert.equal(await modes.last().inputValue(), 'joint')
+  await page.click('#redoPoint')
+  assert.equal(await modes.last().inputValue(), 'linear')
+  await page.selectOption('#rate', '4')
+  await page.click('#play')
+  await page.waitForSelector('#analysis')
+  assert.equal(await page.inputValue('#scrub'), '1')
+  const tcp = () =>
+    page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll('#xyz b'),
+        (el) => +el.lastChild.textContent,
+      ),
+    )
+  const end = await tcp()
+  await page.locator('.point').nth(1).locator('button').first().click()
+  assert.equal(await page.inputValue('#scrub'), '0.5')
+  const start = await tcp()
+  assert.notDeepEqual(start, end)
+  await page.locator('#scrub').evaluate((el) => {
+    el.value = 0.75
+    el.dispatchEvent(new Event('input'))
+  })
+  await page.click('#jointKeys button:nth-child(2)')
+  const midpoint = await tcp()
+  for (let i = 0; i < 3; i++) {
+    assert(Math.abs(midpoint[i] - (start[i] + end[i]) / 2) < 0.011)
+    assert(
+      Math.abs(midpoint[i] - +(await page.inputValue('#target' + i))) < 0.006,
+    )
+  }
+  assert.equal(
+    await page.locator('.segmentMode[aria-current=step]').inputValue(),
+    'linear',
+  )
+  const chart = page.locator('#plots canvas[role=slider]').last()
+  for (const index of [90, 89]) {
+    if (index === 89) await chart.press('ArrowLeft')
+    assert.equal(
+      await page
+        .locator('#plots canvas[aria-valuenow="' + index + '"]')
+        .count(),
+      4,
+    )
+    assert.equal(
+      await page.inputValue('#j0'),
+      await page
+        .locator('.plotTitle output')
+        .first()
+        .evaluate((el) => el.value),
+    )
+    assert(Math.abs(+(await page.inputValue('#scrub')) - index / 120) < 1e-6)
+  }
+  await page.click('#nextStep')
+  assert.deepEqual(await tcp(), midpoint)
+  await modes.last().selectOption('joint')
+  assert(await page.isHidden('#analysis'))
+  assert(await page.isDisabled('#scrub'))
+  await page.locator('.point:last-child button:last-child').click()
+  await page.selectOption('#rate', '1')
+  await page.selectOption('#targetPath', 'motion')
+  await page.click('#jointTab')
+  await page.click('#home')
 }

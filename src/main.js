@@ -11,6 +11,7 @@ import { Kinematics } from './core/kinematics'
 import { SOLVERS } from './core/solvers'
 import { parseDH, demoDH, urdfTree, fromURDF, transform } from './core/models'
 import { inverse, sampleMotion } from './core/motion'
+import { samplePath } from './core/cartesian'
 import { waypointHistory } from './core/waypoints'
 import { batchFK } from './core/batch'
 import { ArmView } from './ui/view'
@@ -90,6 +91,7 @@ function stop() {
 function invalidate() {
   stop()
   const hadTrack = !!track
+  $('points').querySelector('[aria-current]')?.removeAttribute('aria-current')
   track = null
   charts.reset()
   $('prevStep').disabled = true
@@ -774,8 +776,8 @@ function updatePoints(message) {
   if (modelId !== 'custom') {
     try {
       localStorage.setItem(
-        'armtool.points.v1.' + modelId,
-        JSON.stringify(path.points),
+        'armtool.points.v2.' + modelId,
+        JSON.stringify({ points: path.points, modes: path.modes }),
       )
     } catch {
       status('无法保存路径点，当前修改仅在本次会话有效', true)
@@ -807,6 +809,7 @@ $('clearPoints').onclick = () => {
 }
 function drawPoints() {
   const { points } = path
+  const scroll = $('points').scrollLeft
   $('undoPoint').disabled = !path.canUndo
   $('redoPoint').disabled = !path.canRedo
   $('clearPoints').disabled = !points.length
@@ -816,6 +819,24 @@ function drawPoints() {
     points.length === 0 ? '记录至少两个路径点以生成轨迹' : ''
   $('points').replaceChildren()
   for (const [i, p] of points.entries()) {
+    if (i > 0) {
+      const select = document.createElement('select')
+      select.className = 'segmentMode'
+      select.title = `点 ${i} → ${i + 1} 的插值方式`
+      select.setAttribute('aria-label', select.title)
+      select.add(new Option('关节空间', 'joint'))
+      select.add(new Option('笛卡尔直线', 'linear'))
+      select.value = path.modes[i - 1]
+      select.onchange = () => {
+        const label = select.selectedOptions[0].textContent
+        path.setMode(i - 1, select.value)
+        updatePoints(`点 ${i} → ${i + 1} · ${label}插值`)
+        $('points')
+          .querySelectorAll('.segmentMode')
+          [i - 1].focus({ preventScroll: true })
+      }
+      $('points').append(select)
+    }
     const tag = document.createElement('div')
     tag.className = 'point'
     const go = document.createElement('button'),
@@ -851,6 +872,7 @@ function drawPoints() {
     tag.append(go, change, del)
     $('points').append(tag)
   }
+  $('points').scrollLeft = scroll
 }
 async function activate(s, id, files = [], tree = null, tip = null) {
   const next = new Kinematics(s),
@@ -888,7 +910,10 @@ async function activate(s, id, files = [], tree = null, tip = null) {
   let saved
   if (!draft && id !== 'custom') {
     try {
-      saved = JSON.parse(localStorage.getItem('armtool.points.v1.' + id))
+      saved = JSON.parse(
+        localStorage.getItem('armtool.points.v2.' + id) ??
+          localStorage.getItem('armtool.points.v1.' + id),
+      )
     } catch {
       status('未能读取已保存的路径点', true)
     }
@@ -1101,9 +1126,20 @@ async function compute() {
   if (!Number.isFinite(duration) || duration < 0.1 || duration > 60)
     throw Error('轨迹时长需在 0.1 至 60 秒之间')
   const t = performance.now()
+  const linear =
+    workspace === 'ik' && waypointMode() && path.modes.includes('linear')
   let motion
   if (page === 'ik' && $('targetPath').value === 'iterations') {
     motion = iterationMotion(solution.history, duration)
+  } else if (linear) {
+    status('正在计算笛卡尔直线段…')
+    motion = await samplePath(
+      kin,
+      path.points,
+      path.modes,
+      duration,
+      $('profile').value,
+    )
   } else {
     motion = sampleMotion(
       waypointMode() ? path.points : [solution.start, solution.end],
@@ -1114,7 +1150,8 @@ async function compute() {
   const { poses, device } = await batchFK(
     kin,
     motion.samples,
-    $('backend').value,
+    // The path, CSV and live TCP must agree even on FP16 backends.
+    linear ? 'cpu' : $('backend').value,
   )
   const efforts = await computeEfforts(kin, motion)
   track = { ...motion, poses, efforts }
@@ -1151,8 +1188,24 @@ function seekIndex(index) {
   if (workspace === 'fk' && (solution || $('ikResult').value)) forgetSolution()
   if (track.index !== i) {
     track.index = i
+    view?.seekPath(i)
     q = track.samples[i].slice()
     if (workspace === 'ik' && waypointMode()) {
+      const steps = last / (path.points.length - 1)
+      const current =
+        $('points').children[2 * Math.floor(i / steps) + (i % steps ? 1 : 0)]
+      if (!current.hasAttribute('aria-current')) {
+        $('points')
+          .querySelector('[aria-current]')
+          ?.removeAttribute('aria-current')
+        current.setAttribute('aria-current', 'step')
+        const strip = $('points')
+        const bounds = strip.getBoundingClientRect()
+        const item = current.getBoundingClientRect()
+        if (item.left < bounds.left || item.right > bounds.right)
+          strip.scrollLeft +=
+            item.left - bounds.left - (bounds.width - item.width) / 2
+      }
       solution = null
       $('ikResult').value = ''
       poseToFields(kin.fk(q), true)

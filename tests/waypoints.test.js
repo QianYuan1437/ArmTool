@@ -27,3 +27,29 @@ it('bounds history and discards the redo branch after editing', () => {
   path.edit([])
   expect(path.canRedo).toBe(false)
 })
+
+it('migrates old rows and preserves only surviving segment choices through edits', () => {
+  const points = [[0], [0.2], [0.3], [0.4]]
+  expect(waypointHistory(robot, points).modes).toEqual([
+    'joint',
+    'joint',
+    'joint',
+  ])
+  const path = waypointHistory(robot, {
+    points,
+    modes: ['linear', 'bad', 'linear'],
+  })
+  expect(path.modes).toEqual(['linear', 'joint', 'linear'])
+  path.setMode(1, 'linear')
+  path.edit([points[0], [0.21], points[2], points[3]])
+  expect(path.modes).toEqual(['linear', 'linear', 'linear'])
+  path.edit([points[0], points[2], points[3]])
+  expect(path.modes).toEqual(['joint', 'linear'])
+  path.undo()
+  expect(path.modes).toEqual(['linear', 'linear', 'linear'])
+  path.redo()
+  path.edit([...path.points, [0.9]])
+  expect(path.modes).toEqual(['joint', 'linear', 'joint'])
+  path.edit([])
+  expect(path.modes).toEqual([])
+})

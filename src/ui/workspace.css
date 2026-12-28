@@ -914,6 +914,28 @@ input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
   color: var(--muted);
   padding: 6px 0;
 }
+[data-page='fk'] .segmentMode {
+  display: none;
+}
+.segmentMode {
+  flex: none;
+  min-height: 31px;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 16px;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.segmentMode:has(option[value='linear']:checked) {
+  background: var(--tint);
+  border-color: var(--soft);
+  color: var(--seed);
+  font-weight: 600;
+}
+.segmentMode[aria-current='step'], .point[aria-current='step'] {
+  border-color: var(--seed);
+  box-shadow: 0 0 0 1px var(--seed) inset;
+}
 .point {
   background: var(--field);
   border: 1px solid var(--line);

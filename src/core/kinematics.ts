@@ -37,6 +37,7 @@ export interface RobotSpec {
   body_pos: number[][]
   body_quat: number[][]
   joint_axis: number[][]
+  bodies?: { mass: number; com: Vec3; inertia: Mat3 }[][] | null
   joint_types?: ('revolute' | 'prismatic')[]
   ee_pos: number[]
   ee_quat: number[]

@@ -1,5 +1,8 @@
 const {
   app,
+  Tray,
+  Menu,
+  nativeImage,
   BrowserWindow,
   protocol,
   net,
@@ -23,7 +26,10 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ])
-app.whenReady().then(() => {
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.whenReady().then(start)
+
+function start() {
   const root = path.join(app.getAppPath(), 'dist')
   protocol.handle('armtool', (request) => {
     const url = new URL(request.url)
@@ -45,9 +51,13 @@ app.whenReady().then(() => {
     saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}
   } catch {}
   const closeBehavior = saved.closeBehavior === 'minimize' ? 'minimize' : 'exit'
-  let quitting = false
+  let quitting = false,
+    tray,
+    minimizeToTray = saved.minimizeToTray === true
   app.on('before-quit', () => {
     quitting = true
+    tray?.destroy()
+    tray = null
   })
   const area = screen.getPrimaryDisplay().workAreaSize
   function clamp(value, min, max, fallback) {
@@ -75,6 +85,44 @@ app.whenReady().then(() => {
       nodeIntegration: false,
     },
   })
+  function restore() {
+    if (window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    tray?.destroy()
+    tray = null
+  }
+  app.on('second-instance', restore)
+  app.on('activate', restore)
+  function minimize(trayRequested = minimizeToTray) {
+    if (trayRequested) {
+      try {
+        if (!tray) {
+          const img = nativeImage.createFromPath(path.join(root, 'icon.png'))
+          if (img.isEmpty()) throw Error('Missing tray icon')
+          tray = new Tray(img.resize({ width: 32, height: 32 }))
+          tray.setToolTip('ArmTool · 点击恢复窗口')
+          tray.setContextMenu(
+            Menu.buildFromTemplate([
+              { label: '显示 ArmTool', click: restore },
+              { type: 'separator' },
+              { label: '退出软件', click: () => app.quit() },
+            ]),
+          )
+          tray.on('click', restore)
+          tray.on('double-click', restore)
+        }
+        window.hide()
+        return
+      } catch (error) {
+        tray?.destroy()
+        tray = null
+        console.warn('Tray:', error.message)
+      }
+    }
+    window.minimize()
+  }
   function trusted(event) {
     return (
       event.sender === window.webContents &&
@@ -90,6 +138,7 @@ app.whenReady().then(() => {
       height,
       maximized: window.isMaximized(),
       pinned: window.isAlwaysOnTop(),
+      minimizeToTray,
       minWidth: Math.min(area.width, 400),
       minHeight: Math.min(area.height, 420),
       maxWidth: area.width,
@@ -107,6 +156,7 @@ app.whenReady().then(() => {
           height,
           maximized: window.isMaximized(),
           closeBehavior,
+          minimizeToTray,
         }),
       )
       fs.renameSync(tmp, stateFile)
@@ -154,13 +204,21 @@ app.whenReady().then(() => {
     remember()
     return sizes()
   })
+  ipcMain.handle('window:trayPreference', (event, enabled) => {
+    if (!trusted(event) || typeof enabled !== 'boolean')
+      throw Error('窗口不可用')
+    minimizeToTray = enabled
+    remember()
+    return minimizeToTray
+  })
   ipcMain.on('window:action', (event, action) => {
     if (!trusted(event)) return
     if (action === 'releases')
       shell
         .openExternal('https://github.com/QianYuan1437/ArmTool/releases/latest')
         .catch(console.warn)
-    if (action === 'minimize') window.minimize()
+    if (action === 'minimize') minimize()
+    if (action === 'tray') minimize(true)
     if (action === 'maximize') {
       if (window.isMaximized()) window.unmaximize()
       else window.maximize()
@@ -180,7 +238,7 @@ app.whenReady().then(() => {
     remember()
     if (!quitting && closeBehavior === 'minimize') {
       event.preventDefault()
-      window.minimize()
+      minimize()
     }
   })
   window.once('ready-to-show', () => {
@@ -190,5 +248,5 @@ app.whenReady().then(() => {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.loadURL('armtool://studio/')
-})
+}
 app.on('window-all-closed', () => app.quit())

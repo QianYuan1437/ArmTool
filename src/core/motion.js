@@ -15,16 +15,25 @@ export function sampleMotion(points, seconds, kind) {
         : doubleS(0, 1, 1, 4, 20)
   const steps = Math.max(2, Math.ceil(seconds * 30)),
     samples = [],
+    velocities = [],
+    accelerations = [],
     times = []
   for (let k = 1; k < points.length; k++) {
     for (let i = k === 1 ? 0 : 1; i <= steps; i++) {
       const t = i / steps,
-        f = profile.at(t * profile.T).p
+        { p: f, v, a } = profile.at(t * profile.T),
+        rate = profile.T / seconds
+      velocities.push(
+        points[k - 1].map((start, j) => (points[k][j] - start) * v * rate),
+      )
+      accelerations.push(
+        points[k - 1].map((start, j) => (points[k][j] - start) * a * rate ** 2),
+      )
       samples.push(points[k - 1].map((a, j) => a + (points[k][j] - a) * f))
       times.push((k - 1 + t) * seconds)
     }
   }
-  return { samples, times }
+  return { samples, times, velocities, accelerations }
 }
 export async function inverse(kin, target, q, method, backend, record = false) {
   const rng = mulberry32(1437)

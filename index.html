@@ -269,6 +269,38 @@
               ><button id="csv" data-icon="download">导出 CSV</button>
             </div>
             <div class="timeline">
+              <div class="steps">
+                <select id="rate" title="播放倍速" aria-label="播放倍速">
+                  <option value="0.1">0.1×</option>
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                </select>
+                <button
+                  id="prevStep"
+                  title="上一步"
+                  aria-label="上一步"
+                  data-icon="prev"
+                  disabled
+                ></button>
+                <button
+                  id="nextStep"
+                  title="下一步"
+                  aria-label="下一步"
+                  data-icon="next"
+                ></button>
+                <button
+                  id="curves"
+                  data-icon="chart"
+                  title="关节曲线"
+                  aria-label="关节曲线"
+                  aria-controls="analysis"
+                  aria-expanded="false"
+                ></button>
+              </div>
               <input
                 id="scrub"
                 class="scrubber"
@@ -289,16 +321,15 @@
           aria-labelledby="openSettings"
           hidden
         >
-          <div class="settingsHeading">
-            <h2>设置</h2>
-            <button id="resetLook" class="quiet" data-icon="reset">
-              恢复默认外观
-            </button>
-          </div>
           <div class="settingsGrid">
             <div class="settingColumn">
               <section class="settingsCard appearance">
-                <h3 data-icon="palette">外观</h3>
+                <div class="sectionline">
+                  <h3 data-icon="palette">外观</h3>
+                  <button id="resetLook" class="quiet" data-icon="reset">
+                    恢复默认外观
+                  </button>
+                </div>
                 <fieldset>
                   <legend>主题模式</legend>
                   <div class="themeOptions" id="theme">
@@ -419,7 +450,14 @@
               </section>
               <section id="closeCard" class="settingsCard" hidden>
                 <h3 data-icon="power">应用操作</h3>
+                <label class="settingRow switch" id="trayPref" hidden
+                  >最小化到系统托盘<input
+                    id="minToTray"
+                    type="checkbox"
+                    role="switch"
+                /></label>
                 <div class="closeActions">
+                  <button id="trayNow" data-icon="tray" hidden>收至托盘</button>
                   <button id="minimizeNow" data-icon="minus">最小化</button>
                   <button id="exitNow" data-icon="exit">退出软件</button>
                 </div>
@@ -441,6 +479,21 @@
               </section>
             </div>
           </div>
+        </section>
+        <section id="analysis" aria-label="关节曲线" hidden>
+          <div class="chartHead">
+            <h2 data-icon="chart">关节曲线</h2>
+            <div id="jointKeys" role="group" aria-label="显示关节"></div>
+            <output id="sampleInfo"></output>
+            <button
+              id="foldCharts"
+              data-icon="expand"
+              class="quiet"
+              title="收起曲线"
+              aria-label="收起曲线"
+            ></button>
+          </div>
+          <div id="plots"></div>
         </section>
         <section class="logCard" aria-label="操作日志">
           <button id="toggleLog" aria-controls="logPanel" aria-expanded="false">

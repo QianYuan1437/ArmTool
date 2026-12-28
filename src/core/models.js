@@ -168,6 +168,32 @@ function attachVisuals(s, link, offset, colors) {
     s.visuals.push(desc)
   }
 }
+// Express each moving body's COM and inertia tensor in its joint frame.
+// Fixed links can share a frame. Never assume a missing link is massless.
+function readBody(link, fixed) {
+  const data = child(link, 'inertial')
+  if (!data) return null
+  const mass = Number(attr(child(data, 'mass'), 'value'))
+  const inertia = child(data, 'inertia')
+  const [a, b, c, d, e, f] = ['ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'].map(
+    (k) => Number(attr(inertia, k)),
+  )
+  const det = a * b * c + 2 * d * e * f - a * f * f - b * e * e - c * d * d
+  if (
+    !Number.isFinite(mass + det) ||
+    !(mass > 0 && a > 0 && a * b > d * d && det > 0)
+  )
+    return null
+  const frame = fixed.clone().multiply(origin(data))
+  const R = new Matrix4().extractRotation(frame)
+  const I = new Matrix4().set(a, d, e, 0, d, b, f, 0, e, f, c, 0, 0, 0, 0, 1)
+  const m = R.clone().multiply(I).multiply(R.transpose()).elements
+  return {
+    mass,
+    com: position(frame),
+    inertia: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]],
+  }
+}
 export function fromURDF(tree, tip) {
   if (!tree.links.has(tip)) throw Error('未知末端连杆')
   const s = specFor(attr(tree.robot, 'name', 'URDF') + ' / ' + tip)
@@ -184,6 +210,7 @@ export function fromURDF(tree, tip) {
     ]),
   )
   let fixed = identity()
+  s.bodies = []
   attachVisuals(s, tree.links.get(tree.root), fixed, colors)
   for (const [j, k] of path) {
     fixed.multiply(origin(j))
@@ -210,6 +237,12 @@ export function fromURDF(tree, tip) {
         hi,
       )
       fixed = identity()
+      s.bodies?.push([])
+    }
+    if (s.ndof && s.bodies) {
+      const body = readBody(tree.links.get(k), fixed)
+      if (body) s.bodies.at(-1).push(body)
+      else s.bodies = null
     }
     attachVisuals(s, tree.links.get(k), fixed, colors)
   }

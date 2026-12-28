@@ -158,6 +158,25 @@ try {
         Math.abs(box.y + box.height - fields[0].y - fields[0].height) < 2,
     ),
   )
+  if (process.platform === 'win32') {
+    await page.check('#minToTray')
+    await page.waitForFunction(() =>
+      window.armWindow.size().then((s) => s.minimizeToTray),
+    )
+    await page.click('#winMin')
+    assert.equal(
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].isVisible(),
+      ),
+      false,
+    )
+    await app.evaluate(({ app }) => app.emit('second-instance'))
+    await page.waitForFunction(() => !document.hidden)
+    await page.uncheck('#minToTray')
+    await page.waitForFunction(() =>
+      window.armWindow.size().then((s) => !s.minimizeToTray),
+    )
+  }
   await page.click('#minimizeNow')
   if (process.platform === 'win32') {
     assert(
